@@ -60,7 +60,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final candidates = ref.watch(candidatesProvider(sessionId));
     final theme = Theme.of(context);
 
-    final list = candidates.valueOrNull ?? const <Candidate>[];
+    final list = candidates.value ?? const <Candidate>[];
     Candidate? active;
     for (final candidate in list) {
       if (candidate.id == live.activeCandidateId) active = candidate;
@@ -223,7 +223,7 @@ class _Bullets extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: theme.textTheme.labelLarge),
+          Text(title, style: theme.textTheme.titleSmall),
           for (final item in items) Text('- $item', style: theme.textTheme.bodyMedium),
         ],
       ),
