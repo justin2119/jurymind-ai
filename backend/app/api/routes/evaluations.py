@@ -1,0 +1,50 @@
+"""Routes for jury evaluations and consolidated results."""
+
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.api.ws import WsEventType, manager
+from app.db.session import get_db
+from app.schemas.evaluation import EvaluationCreate, EvaluationResponse, SessionResults
+from app.services import candidate_service, evaluation_service
+from app.services.candidate_service import CandidateNotFoundError
+from app.services.evaluation_service import EvaluationValidationError, to_evaluation_response
+from app.services.session_service import SessionNotFoundError
+
+router = APIRouter(prefix="/api/evaluations", tags=["evaluations"])
+
+DbSession = Annotated[AsyncSession, Depends(get_db)]
+
+
+@router.post("", response_model=EvaluationResponse, status_code=status.HTTP_201_CREATED)
+async def submit_evaluation(payload: EvaluationCreate, db: DbSession) -> EvaluationResponse:
+    """Submit or replace a jury member's scores and feedback for a candidate."""
+    try:
+        evaluation = await evaluation_service.submit_evaluation(db, payload)
+    except CandidateNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Candidate not found") from exc
+    except EvaluationValidationError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
+
+    candidate = await candidate_service.get_candidate(db, evaluation.candidate_id)
+    await manager.broadcast(
+        candidate.session_id,
+        WsEventType.EVALUATION_SUBMITTED,
+        {
+            "candidate_id": evaluation.candidate_id,
+            "jury_name": evaluation.jury_name,
+            "total_score": evaluation.total_score,
+        },
+    )
+    return to_evaluation_response(evaluation)
+
+
+@router.get("/results/{session_id}", response_model=SessionResults)
+async def get_results(session_id: int, db: DbSession) -> SessionResults:
+    """Return weighted, consolidated jury results for a session."""
+    try:
+        return await evaluation_service.get_session_results(db, session_id)
+    except SessionNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Session not found") from exc
