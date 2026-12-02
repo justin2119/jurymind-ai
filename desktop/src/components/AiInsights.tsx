@@ -12,7 +12,7 @@ function ListBlock({ title, items }: { title: string; items: string[] }) {
     <div>
       <h3 className="mb-1 text-xs font-semibold uppercase tracking-wider text-slate-400">{title}</h3>
       {items.length === 0 ? (
-        <p className="text-sm text-slate-500">None yet</p>
+        <p className="text-sm text-slate-500">Aucun pour l'instant</p>
       ) : (
         <ul className="list-disc space-y-1 pl-5 text-sm text-slate-300">
           {items.map((item, index) => (
@@ -33,21 +33,21 @@ export default function AiInsights({ insight, onAnalyze, analyzing, error }: AiI
         disabled={analyzing}
         className="w-full rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-bg-deep hover:bg-accent/90 disabled:opacity-50"
       >
-        {analyzing ? "Analyzing..." : "Generate insights now"}
+        {analyzing ? "Analyse en cours..." : "Générer les analyses maintenant"}
       </button>
       {error && <p className="text-sm text-coral">{error}</p>}
       {insight ? (
         <>
           <div>
-            <h3 className="mb-1 text-xs font-semibold uppercase tracking-wider text-slate-400">Summary</h3>
+            <h3 className="mb-1 text-xs font-semibold uppercase tracking-wider text-slate-400">Résumé</h3>
             <p className="text-sm leading-relaxed text-slate-300">{insight.executive_summary}</p>
           </div>
-          <ListBlock title="Strengths" items={insight.key_strengths} />
-          <ListBlock title="Weaknesses" items={insight.key_weaknesses} />
-          <ListBlock title="Suggested questions" items={insight.suggested_questions} />
+          <ListBlock title="Points forts" items={insight.key_strengths} />
+          <ListBlock title="Points faibles" items={insight.key_weaknesses} />
+          <ListBlock title="Questions suggérées" items={insight.suggested_questions} />
         </>
       ) : (
-        <p className="text-sm text-slate-400">Insights appear here as the pitch is analyzed.</p>
+        <p className="text-sm text-slate-400">Les analyses apparaîtront ici pendant l'analyse de la présentation.</p>
       )}
     </div>
   );
