@@ -7,7 +7,7 @@ interface ScoreGridProps {
 
 export default function ScoreGrid({ results }: ScoreGridProps) {
   if (results.length === 0) {
-    return <p className="text-sm text-slate-400">No candidates yet.</p>;
+    return <p className="text-sm text-slate-400">Aucun candidat pour l'instant.</p>;
   }
 
   return (
@@ -15,10 +15,10 @@ export default function ScoreGrid({ results }: ScoreGridProps) {
       <table className="w-full text-left text-sm">
         <thead className="text-xs uppercase tracking-wider text-slate-400">
           <tr>
-            <th className="py-2 pr-4">Candidate</th>
-            <th className="py-2 pr-4">Project</th>
-            <th className="py-2 pr-4 text-right">Jury votes</th>
-            <th className="py-2 text-right">Weighted score</th>
+            <th className="py-2 pr-4">Candidat</th>
+            <th className="py-2 pr-4">Projet</th>
+            <th className="py-2 pr-4 text-right">Votes du jury</th>
+            <th className="py-2 text-right">Score pondéré</th>
           </tr>
         </thead>
         <tbody>
