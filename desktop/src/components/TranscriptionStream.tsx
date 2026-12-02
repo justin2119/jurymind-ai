@@ -12,7 +12,7 @@ export default function TranscriptionStream({ text }: TranscriptionStreamProps) 
   }, [text]);
 
   if (!text.trim()) {
-    return <p className="text-sm text-slate-400">Waiting for the pitch to start...</p>;
+    return <p className="text-sm text-slate-400">En attente du début de la présentation...</p>;
   }
 
   return (
