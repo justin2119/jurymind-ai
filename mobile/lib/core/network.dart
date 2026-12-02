@@ -13,7 +13,7 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
-/// Thin wrapper over Dio that converts transport and HTTP errors into ApiException.
+/// Enveloppe légère autour de Dio qui convertit les erreurs de transport et HTTP en ApiException.
 class ApiClient {
   ApiClient({Dio? dio})
       : _dio = dio ??
@@ -51,11 +51,11 @@ class ApiClient {
     if (response != null) {
       final data = response.data;
       final detail = data is Map ? data['detail'] : null;
-      final message = detail is String ? detail : 'Request failed (${response.statusCode})';
+      final message = detail is String ? detail : 'La requête a échoué (${response.statusCode})';
       return ApiException(message, statusCode: response.statusCode);
     }
     return ApiException(
-      'Cannot reach the server. Check your connection and try again.',
+      'Impossible de joindre le serveur. Vérifiez votre connexion et réessayez.',
       isNetwork: true,
     );
   }
