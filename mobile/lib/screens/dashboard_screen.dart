@@ -26,7 +26,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   @override
   void initState() {
     super.initState();
-    // Redraws once a second so the countdown moves between server events.
+    // Redessine chaque seconde pour que le décompte avance entre les événements du serveur.
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) setState(() {});
     });
@@ -38,7 +38,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     super.dispose();
   }
 
-  /// Seconds left on the shared timer, or null when no timer belongs to the active candidate.
+  /// Secondes restantes sur le chronomètre partagé, ou null si aucun chronomètre ne correspond au candidat actif.
   int? _remainingSeconds(TimerSnapshot? timer, int? activeCandidateId) {
     if (timer == null || timer.candidateId != activeCandidateId) return null;
     if (!timer.isRunning) return timer.remainingSeconds.round();
@@ -75,12 +75,12 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         title: Text(jury.session.title),
         actions: [
           IconButton(
-            tooltip: 'Pitch queue',
+            tooltip: "File de présentation",
             icon: const Icon(Icons.list_alt),
             onPressed: () => context.push('/candidates'),
           ),
           IconButton(
-            tooltip: 'Leave session',
+            tooltip: 'Quitter la session',
             icon: const Icon(Icons.logout),
             onPressed: () => ref.read(juryContextProvider.notifier).leave(),
           ),
@@ -103,7 +103,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 ),
                 const SizedBox(width: 8),
                 Text(
-                  live.connected ? 'Live' : 'Reconnecting...',
+                  live.connected ? 'En direct' : 'Reconnexion...',
                   style: theme.textTheme.labelLarge,
                 ),
               ],
@@ -114,13 +114,13 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 padding: const EdgeInsets.all(20),
                 child: active == null
                     ? Text(
-                        'No candidate is pitching right now.',
+                        "Aucun candidat ne présente actuellement.",
                         style: theme.textTheme.bodyLarge,
                       )
                     : Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('NOW PITCHING', style: theme.textTheme.labelMedium),
+                          Text('PRÉSENTATION EN COURS', style: theme.textTheme.labelMedium),
                           const SizedBox(height: 6),
                           Text(active.name, style: theme.textTheme.headlineSmall),
                           Text(active.projectName, style: theme.textTheme.bodyLarge),
@@ -149,7 +149,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                                     borderRadius: BorderRadius.circular(999),
                                   ),
                                   child: Text(
-                                    timerRunning ? 'Running' : 'Paused',
+                                    timerRunning ? 'En cours' : 'En pause',
                                     style: theme.textTheme.labelLarge?.copyWith(
                                       color: timerRunning ? AppTheme.amber : AppTheme.textSecondary,
                                     ),
@@ -160,7 +160,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                           const SizedBox(height: 16),
                           FilledButton.tonal(
                             onPressed: () => context.push('/evaluate/${active!.id}'),
-                            child: const Text('Score this pitch'),
+                            child: const Text("Évaluer cette présentation"),
                           ),
                         ],
                       ),
@@ -175,8 +175,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                   children: [
                     SegmentedButton<bool>(
                       segments: const [
-                        ButtonSegment(value: false, label: Text('Transcript')),
-                        ButtonSegment(value: true, label: Text('AI insights')),
+                        ButtonSegment(value: false, label: Text('Transcription')),
+                        ButtonSegment(value: true, label: Text('Analyses IA')),
                       ],
                       selected: {_showInsights},
                       onSelectionChanged: (values) => setState(() => _showInsights = values.first),
@@ -186,7 +186,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       _InsightsView(insight: live.insight)
                     else
                       Text(
-                        live.transcript.isEmpty ? 'Waiting for the pitch to start...' : live.transcript,
+                        live.transcript.isEmpty ? 'En attente du début de la présentation...' : live.transcript,
                         style: theme.textTheme.bodyMedium,
                       ),
                   ],
@@ -208,7 +208,7 @@ class _InsightsView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final data = insight;
-    if (data == null) return const Text('No AI insights yet for this pitch.');
+    if (data == null) return const Text('Aucune analyse IA pour cette présentation pour l\'instant.');
     final summary = data['executive_summary'] as String? ?? '';
     final strengths = List<String>.from(data['key_strengths'] as List? ?? const []);
     final weaknesses = List<String>.from(data['key_weaknesses'] as List? ?? const []);
@@ -218,9 +218,9 @@ class _InsightsView extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(summary, style: theme.textTheme.bodyMedium),
-        _Bullets(title: 'Strengths', items: strengths, color: AppTheme.success),
-        _Bullets(title: 'Weaknesses', items: weaknesses, color: AppTheme.coral),
-        _Bullets(title: 'Suggested questions', items: questions, color: AppTheme.primary),
+        _Bullets(title: 'Points forts', items: strengths, color: AppTheme.success),
+        _Bullets(title: 'Points faibles', items: weaknesses, color: AppTheme.coral),
+        _Bullets(title: 'Questions suggérées', items: questions, color: AppTheme.primary),
       ],
     );
   }

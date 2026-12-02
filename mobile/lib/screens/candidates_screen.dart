@@ -22,7 +22,7 @@ class CandidatesScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Pitch queue'),
+        title: const Text("File de présentation"),
         actions: [
           if (outbox.isNotEmpty)
             TextButton.icon(
@@ -30,21 +30,21 @@ class CandidatesScreen extends ConsumerWidget {
                 final sent = await ref.read(outboxProvider.notifier).flush();
                 if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Sent $sent queued evaluation(s).')),
+                    SnackBar(content: Text('$sent évaluation(s) en attente envoyée(s).')),
                   );
                 }
               },
               icon: const Icon(Icons.sync),
-              label: Text('Retry ${outbox.length}'),
+              label: Text('Réessayer ${outbox.length}'),
             ),
         ],
       ),
       body: candidates.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => Center(child: Text('Could not load candidates: $error')),
+        error: (error, _) => Center(child: Text('Impossible de charger les candidats : $error')),
         data: (list) {
           if (list.isEmpty) {
-            return const Center(child: Text('No candidates in this session yet.'));
+            return const Center(child: Text("Aucun candidat dans cette session pour l'instant."));
           }
           return RefreshIndicator(
             onRefresh: () async => ref.refresh(candidatesProvider(sessionId).future),
@@ -65,6 +65,19 @@ class CandidatesScreen extends ConsumerWidget {
         },
       ),
     );
+  }
+}
+
+String _statusLabel(String status) {
+  switch (status) {
+    case 'pending':
+      return 'En attente';
+    case 'pitching':
+      return 'En cours';
+    case 'evaluated':
+      return 'Terminé';
+    default:
+      return status;
   }
 }
 
@@ -102,7 +115,7 @@ class _CandidateTile extends StatelessWidget {
             border: Border.all(color: color.withValues(alpha: 0.6)),
           ),
           child: Text(
-            label,
+            _statusLabel(label),
             style: theme.textTheme.labelMedium?.copyWith(color: color, letterSpacing: 0.2),
           ),
         ),

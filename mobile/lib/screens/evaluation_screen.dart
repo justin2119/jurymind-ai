@@ -28,13 +28,13 @@ class _EvaluationScreenState extends ConsumerState<EvaluationScreen> {
   @override
   void initState() {
     super.initState();
-    // Load an evaluation this jury member already submitted, so it can be edited instead of duplicated.
+    // Charge une évaluation déjà soumise par ce juré, afin de la modifier au lieu d'en créer un doublon.
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       try {
         final existing = await ref.read(existingEvaluationProvider(widget.candidateId).future);
         if (mounted && existing != null) _applyExisting(existing);
       } catch (_) {
-        // Leave the form blank if the lookup fails. Submitting will create a new evaluation.
+        // Laisse le formulaire vide si la recherche échoue. L'envoi créera une nouvelle évaluation.
       }
     });
   }
@@ -53,7 +53,7 @@ class _EvaluationScreenState extends ConsumerState<EvaluationScreen> {
     _feedbackController.text = feedback;
     setState(() {
       _existingId = evaluation.id;
-      _message = 'Editing your saved evaluation.';
+      _message = 'Modification de votre évaluation enregistrée.';
     });
   }
 
@@ -86,7 +86,7 @@ class _EvaluationScreenState extends ConsumerState<EvaluationScreen> {
           },
           decode: (json) => Evaluation.fromJson(json as Map<String, dynamic>),
         );
-        if (mounted) setState(() => _message = 'Evaluation updated.');
+        if (mounted) setState(() => _message = 'Évaluation mise à jour.');
         _existingId = updated.id;
       } else {
         final created = await api.request<Evaluation>(
@@ -96,15 +96,15 @@ class _EvaluationScreenState extends ConsumerState<EvaluationScreen> {
           decode: (json) => Evaluation.fromJson(json as Map<String, dynamic>),
         );
         _existingId = created.id;
-        if (mounted) setState(() => _message = 'Evaluation submitted.');
+        if (mounted) setState(() => _message = 'Évaluation envoyée.');
       }
       ref.invalidate(candidatesProvider(jury.session.id));
     } on ApiException catch (error) {
       if (!mounted) return;
       if (error.isNetwork && _existingId == null) {
-        // Only new submissions can be queued. Edits need the server to be reachable.
+        // Seules les nouvelles soumissions peuvent être mises en file d'attente. Les modifications exigent que le serveur soit joignable.
         ref.read(outboxProvider.notifier).enqueue(item);
-        setState(() => _message = 'Offline. Saved and will retry when you reconnect.');
+        setState(() => _message = 'Hors ligne. Enregistré et renvoyé à la reconnexion.');
       } else {
         setState(() => _message = error.message);
       }
@@ -122,10 +122,10 @@ class _EvaluationScreenState extends ConsumerState<EvaluationScreen> {
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: Text(_existingId == null ? 'Score pitch' : 'Edit evaluation')),
+      appBar: AppBar(title: Text(_existingId == null ? 'Évaluer la présentation' : 'Modifier l\'évaluation')),
       body: criteriaAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => Center(child: Text('Could not load criteria: $error')),
+        error: (error, _) => Center(child: Text('Impossible de charger les critères : $error')),
         data: (criteria) {
           final percentage = draft.weightedPercentage(criteria);
           final fraction = (percentage / 100).clamp(0.0, 1.0).toDouble();
@@ -145,7 +145,7 @@ class _EvaluationScreenState extends ConsumerState<EvaluationScreen> {
                     children: [
                       Row(
                         children: [
-                          Expanded(child: Text('Weighted total', style: theme.textTheme.titleMedium)),
+                          Expanded(child: Text('Total pondéré', style: theme.textTheme.titleMedium)),
                           Text(
                             '${percentage.toStringAsFixed(1)}%',
                             style: theme.textTheme.headlineSmall?.copyWith(color: scoreColor),
@@ -180,7 +180,7 @@ class _EvaluationScreenState extends ConsumerState<EvaluationScreen> {
                 controller: _feedbackController,
                 maxLength: AppConstants.maxFeedbackLength,
                 maxLines: 4,
-                decoration: const InputDecoration(labelText: 'Overall feedback (optional)'),
+                decoration: const InputDecoration(labelText: 'Commentaire général (facultatif)'),
                 onChanged: (value) => ref
                     .read(scoreDraftProvider(widget.candidateId).notifier)
                     .setFeedback(value),
@@ -199,7 +199,7 @@ class _EvaluationScreenState extends ConsumerState<EvaluationScreen> {
                         height: 20,
                         child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.background),
                       )
-                    : Text(_existingId == null ? 'Submit evaluation' : 'Save changes'),
+                    : Text(_existingId == null ? "Envoyer l'évaluation" : 'Enregistrer'),
               ),
             ],
           );
@@ -237,7 +237,7 @@ class _CriterionCard extends StatelessWidget {
             ),
             if (criterion.description != null)
               Text(criterion.description!, style: theme.textTheme.bodySmall),
-            Text('Weight ${criterion.weight}', style: theme.textTheme.labelSmall),
+            Text('Pondération ${criterion.weight}', style: theme.textTheme.labelSmall),
             Slider(
               value: value,
               min: 0,

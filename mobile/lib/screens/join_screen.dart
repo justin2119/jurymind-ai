@@ -73,10 +73,10 @@ class _JoinScreenState extends ConsumerState<JoinScreen> {
                           child: const Icon(Icons.gavel, color: AppTheme.primary, size: 28),
                         ),
                         const SizedBox(height: 16),
-                        Text('Join a session', style: theme.textTheme.headlineSmall),
+                        Text('Rejoindre la session', style: theme.textTheme.headlineSmall),
                         const SizedBox(height: 8),
                         Text(
-                          "Enter the access code shown on the president's screen.",
+                          "Saisissez le code d'accès affiché sur l'écran du président.",
                           style: theme.textTheme.bodyMedium,
                         ),
                         const SizedBox(height: 24),
@@ -84,11 +84,11 @@ class _JoinScreenState extends ConsumerState<JoinScreen> {
                           controller: _codeController,
                           textCapitalization: TextCapitalization.characters,
                           maxLength: AppConstants.accessCodeLength,
-                          decoration: const InputDecoration(labelText: 'Access code'),
+                          decoration: const InputDecoration(labelText: "Code d'accès"),
                           validator: (value) {
                             final trimmed = value?.trim() ?? '';
                             if (trimmed.length != AppConstants.accessCodeLength) {
-                              return 'Enter the ${AppConstants.accessCodeLength}-character code';
+                              return 'Saisissez le code de ${AppConstants.accessCodeLength} caractères';
                             }
                             return null;
                           },
@@ -96,9 +96,9 @@ class _JoinScreenState extends ConsumerState<JoinScreen> {
                         const SizedBox(height: 12),
                         TextFormField(
                           controller: _nameController,
-                          decoration: const InputDecoration(labelText: 'Jury name or member ID'),
+                          decoration: const InputDecoration(labelText: 'Nom du juré ou identifiant'),
                           validator: (value) =>
-                              (value?.trim().isEmpty ?? true) ? 'Enter your name' : null,
+                              (value?.trim().isEmpty ?? true) ? 'Saisissez votre nom' : null,
                         ),
                         if (_error != null) ...[
                           const SizedBox(height: 12),
@@ -113,7 +113,7 @@ class _JoinScreenState extends ConsumerState<JoinScreen> {
                                   height: 20,
                                   child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.background),
                                 )
-                              : const Text('Join'),
+                              : const Text('Rejoindre'),
                         ),
                       ],
                     ),

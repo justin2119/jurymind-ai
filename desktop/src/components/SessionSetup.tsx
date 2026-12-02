@@ -24,7 +24,7 @@ export default function SessionSetup({ session, criteria, candidates, onChanged 
       await action();
       await onChanged();
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "Request failed");
+      setError(caught instanceof ApiError ? caught.message : "La requête a échoué");
     }
   };
 
@@ -61,28 +61,28 @@ export default function SessionSetup({ session, criteria, candidates, onChanged 
 
   return (
     <div className="grid gap-4 lg:grid-cols-3">
-      <Card title="Access code">
+      <Card title="Code d'accès">
         <p className="font-mono text-4xl font-bold tracking-widest text-accent">{session.access_code}</p>
-        <p className="mt-2 text-xs text-slate-400">Share this code with jury members to join.</p>
+        <p className="mt-2 text-xs text-slate-400">Partagez ce code avec les membres du jury pour rejoindre la session.</p>
         {session.status === "draft" && (
           <button
             type="button"
             onClick={() => void run(() => api.activateSession(session.id))}
             className="mt-4 w-full rounded-xl bg-success px-4 py-2 text-sm font-semibold text-bg-deep hover:bg-success/90"
           >
-            Activate session
+            Activer la session
           </button>
         )}
       </Card>
 
-      <Card title="Criteria">
+      <Card title="Critères d'évaluation">
         <ul className="mb-3 space-y-1 text-sm">
-          {criteria.length === 0 && <li className="text-slate-400">No criteria yet</li>}
+          {criteria.length === 0 && <li className="text-slate-400">Aucun critère pour l'instant</li>}
           {criteria.map((item) => (
             <li key={item.id} className="flex justify-between">
               <span className="text-white">{item.name}</span>
               <span className="text-slate-400">
-                max {item.max_points} / weight {item.weight}
+                max {item.max_points} / pondération {item.weight}
               </span>
             </li>
           ))}
@@ -90,7 +90,7 @@ export default function SessionSetup({ session, criteria, candidates, onChanged 
         <form onSubmit={addCriterion} className="grid grid-cols-3 gap-2">
           <input
             className={`${inputClass} col-span-3`}
-            placeholder="Criterion name"
+            placeholder="Nom du critère"
             value={criterionName}
             onChange={(event) => setCriterionName(event.target.value)}
             required
@@ -101,7 +101,7 @@ export default function SessionSetup({ session, criteria, candidates, onChanged 
             min={1}
             value={maxPoints}
             onChange={(event) => setMaxPoints(Number(event.target.value))}
-            aria-label="Max points"
+            aria-label="Points maximum"
           />
           <input
             className={inputClass}
@@ -110,17 +110,17 @@ export default function SessionSetup({ session, criteria, candidates, onChanged 
             step={0.1}
             value={weight}
             onChange={(event) => setWeight(Number(event.target.value))}
-            aria-label="Weight"
+            aria-label="Pondération"
           />
           <button type="submit" className={secondaryButton}>
-            Add
+            Ajouter
           </button>
         </form>
       </Card>
 
-      <Card title="Candidates">
+      <Card title="Candidats">
         <ol className="mb-3 list-decimal space-y-1 pl-5 text-sm text-white">
-          {candidates.length === 0 && <li className="list-none text-slate-400">No candidates yet</li>}
+          {candidates.length === 0 && <li className="list-none text-slate-400">Aucun candidat pour l'instant</li>}
           {candidates.map((item) => (
             <li key={item.id}>
               {item.name} <span className="text-slate-400">({item.project_name})</span>
@@ -130,20 +130,20 @@ export default function SessionSetup({ session, criteria, candidates, onChanged 
         <form onSubmit={addCandidate} className="grid grid-cols-2 gap-2">
           <input
             className={inputClass}
-            placeholder="Name"
+            placeholder="Nom"
             value={candidateName}
             onChange={(event) => setCandidateName(event.target.value)}
             required
           />
           <input
             className={inputClass}
-            placeholder="Project"
+            placeholder="Projet"
             value={projectName}
             onChange={(event) => setProjectName(event.target.value)}
             required
           />
           <button type="submit" className={`col-span-2 ${secondaryButton}`}>
-            Add candidate
+            Ajouter un candidat
           </button>
         </form>
       </Card>
