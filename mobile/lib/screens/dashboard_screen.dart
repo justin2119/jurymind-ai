@@ -223,7 +223,7 @@ class _Bullets extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: theme.textTheme.titleSmall),
+          Text(title, style: theme.textTheme.labelLarge),
           for (final item in items) Text('- $item', style: theme.textTheme.bodyMedium),
         ],
       ),
