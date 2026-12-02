@@ -1,200 +1,200 @@
 # JuryMind AI
 
-JuryMind AI is a real-time jury evaluation platform. It transcribes live audio from jury sessions, produces AI-generated summaries, and gives each jury member a structured scoring grid for candidate evaluation. The system is designed to run on a local network and keep working when connectivity drops, syncing state once devices reconnect.
+JuryMind AI est une plateforme d'évaluation de jury en temps réel. Elle transcrit l'audio en direct des sessions de jury, produit des synthèses générées par IA et fournit à chaque membre du jury une grille de notation structurée pour l'évaluation des candidats. Le système est conçu pour fonctionner sur un réseau local et continuer à fonctionner en cas de perte de connexion, en synchronisant l'état une fois les appareils reconnectés.
 
-## Table of Contents
+## Table des matières
 
-- [Architecture Overview](#architecture-overview)
-- [Core Features](#core-features)
-- [Tech Stack](#tech-stack)
-- [Project Structure](#project-structure)
-- [Getting Started](#getting-started)
+- [Vue d'ensemble de l'architecture](#vue-densemble-de-larchitecture)
+- [Fonctionnalités principales](#fonctionnalités-principales)
+- [Stack technique](#stack-technique)
+- [Structure du projet](#structure-du-projet)
+- [Démarrage](#démarrage)
 - [Configuration](#configuration)
-- [Offline-First Local Network Sync](#offline-first-local-network-sync)
-- [Testing](#testing)
-- [Roadmap](#roadmap)
-- [Contributing](#contributing)
-- [License](#license)
+- [Synchronisation réseau local hors ligne](#synchronisation-réseau-local-hors-ligne)
+- [Tests](#tests)
+- [Feuille de route](#feuille-de-route)
+- [Contribuer](#contribuer)
+- [Licence](#licence)
 
-## Architecture Overview
+## Vue d'ensemble de l'architecture
 
-JuryMind AI is composed of three cooperating applications and a shared data layer.
+JuryMind AI se compose de trois applications qui collaborent et d'une couche de données partagée.
 
-| Component | Technology | Role |
+| Composant | Technologie | Rôle |
 |---|---|---|
-| Backend service | Python, FastAPI, WebSockets | Session orchestration, audio ingestion, speech-to-text (STT) and LLM streaming, scoring persistence, sync endpoints |
-| Desktop dashboard | Electron, React 19, TypeScript, pnpm | Control surface for the jury president: session setup, live transcript, AI summaries, candidate overview, final reports |
-| Mobile client | Flutter, Riverpod | Jury member scoring interface: candidate cards, scoring grid, submission and offline queueing |
-| Data layer | SQLite (local), Supabase (cloud sync and backup) | Durable storage for sessions, transcripts, summaries, and scores |
+| Service backend | Python, FastAPI, WebSockets | Orchestration des sessions, ingestion audio, reconnaissance vocale (STT) et diffusion en continu des réponses LLM, persistance des notes, points de terminaison de synchronisation |
+| Tableau de bord desktop | Electron, React 19, TypeScript, pnpm | Interface de contrôle du président du jury : configuration de la session, transcription en direct, synthèses IA, vue d'ensemble des candidats, rapports finaux |
+| Client mobile | Flutter, Riverpod | Interface de notation des membres du jury : fiches candidats, grille de notation, envoi et file d'attente hors ligne |
+| Couche de données | SQLite (local), Supabase (synchronisation et sauvegarde dans le cloud) | Stockage durable des sessions, transcriptions, synthèses et notes |
 
-### High-level data flow
+### Flux de données général
 
-1. The jury president starts a session from the desktop dashboard. The backend opens a WebSocket channel for that session.
-2. Microphone audio is streamed from the desktop client to the backend in short chunks.
-3. The backend forwards audio to the configured STT engine and streams partial and final transcript segments back over the WebSocket.
-4. Finalized transcript segments are appended to the session and passed to the LLM in rolling windows. The LLM response is streamed back to the dashboard as a live summary.
-5. Jury members connect from the Flutter app over the local network (or through the cloud relay when available) and submit scores against the session's candidate list.
-6. Scores are stored locally first, then reconciled with the backend and Supabase once connectivity is available.
-7. The desktop dashboard aggregates scores into a ranked view and exports the session report.
+1. Le président du jury démarre une session depuis le tableau de bord desktop. Le backend ouvre un canal WebSocket pour cette session.
+2. L'audio du microphone est transmis du client desktop au backend par courts segments.
+3. Le backend transmet l'audio au moteur STT configuré et renvoie les segments de transcription partiels et finaux via le WebSocket.
+4. Les segments de transcription finaux sont ajoutés à la session et transmis au LLM par fenêtres glissantes. La réponse du LLM est renvoyée en continu au tableau de bord sous forme de synthèse en direct.
+5. Les membres du jury se connectent depuis l'application Flutter via le réseau local (ou par le relais cloud lorsqu'il est disponible) et soumettent leurs notes pour la liste de candidats de la session.
+6. Les notes sont d'abord enregistrées localement, puis réconciliées avec le backend et Supabase dès que la connexion est disponible.
+7. Le tableau de bord desktop agrège les notes dans une vue classée et exporte le rapport de session.
 
 ### Backend (FastAPI)
 
-- REST endpoints for sessions, candidates, scoring grids, and reports.
-- WebSocket endpoints for live transcription events, live LLM summary tokens, and presence/heartbeat updates.
-- Pluggable STT and LLM providers behind a common interface so providers can be swapped through configuration.
-- Background tasks handle transcript chunking, summary scheduling, and sync reconciliation.
-- Pydantic models validate all inbound payloads.
+- Points de terminaison REST pour les sessions, les candidats, les grilles de notation et les rapports.
+- Points de terminaison WebSocket pour les événements de transcription en direct, les jetons de synthèse LLM en direct et les mises à jour de présence et de signal de vie.
+- Fournisseurs STT et LLM interchangeables derrière une interface commune, pouvant être remplacés par configuration.
+- Des tâches en arrière-plan gèrent le découpage des transcriptions, la planification des synthèses et la réconciliation de la synchronisation.
+- Les modèles Pydantic valident toutes les données entrantes.
 
-### Desktop dashboard (Electron and React 19)
+### Tableau de bord desktop (Electron et React 19)
 
-- Built with React 19, TypeScript, and packaged as an Electron application.
-- Managed with pnpm workspaces.
-- Real-time views driven by WebSocket subscriptions: live transcript, rolling AI summary, and per-candidate score progress.
-- Local IPC bridge for microphone capture and secure access to stored credentials.
+- Développé avec React 19 et TypeScript, et packagé sous forme d'application Electron.
+- Géré avec les espaces de travail pnpm.
+- Vues en temps réel alimentées par des abonnements WebSocket : transcription en direct, synthèse IA glissante et progression des notes par candidat.
+- Pont IPC local pour la capture du microphone et l'accès sécurisé aux identifiants stockés.
 
-### Mobile client (Flutter and Riverpod)
+### Client mobile (Flutter et Riverpod)
 
-- Flutter application for jury members, targeting Android and iOS.
-- State management with Riverpod providers, including separate providers for session state, candidate data, and the offline outbox.
-- Scoring grid UI with validation rules defined by the session template.
-- Offline-first persistence with a local SQLite store and an outbox that retries submissions automatically.
+- Application Flutter destinée aux membres du jury, ciblant Android et iOS.
+- Gestion d'état avec les fournisseurs Riverpod, comprenant des fournisseurs distincts pour l'état de la session, les données des candidats et la file d'attente hors ligne.
+- Interface de grille de notation avec des règles de validation définies par le modèle de session.
+- Persistance hors ligne en priorité, avec un magasin SQLite local et une file d'envoi qui renvoie automatiquement les soumissions.
 
-## Core Features
+## Fonctionnalités principales
 
-### Live audio transcription and AI summarization
+### Transcription audio en direct et synthèse par IA
 
-- Continuous speech-to-text with partial and final transcript segments.
-- Speaker-aware transcript segments when the STT provider supports diarization.
-- Rolling AI summaries of the deliberation, updated as new final segments arrive.
-- Summary sections for key arguments, concerns raised, and open questions per candidate.
-- Full transcript and summary history is retained with the session for auditing.
+- Reconnaissance vocale continue avec segments de transcription partiels et finaux.
+- Segments de transcription attribués à chaque intervenant lorsque le fournisseur STT prend en charge la diarisation.
+- Synthèses glissantes des délibérations, mises à jour à mesure que de nouveaux segments finaux arrivent.
+- Sections de synthèse pour les arguments clés, les préoccupations soulevées et les questions en suspens, par candidat.
+- L'historique complet des transcriptions et des synthèses est conservé avec la session à des fins d'audit.
 
-### Scoring grid
+### Grille de notation
 
-- Scoring templates define criteria, weights, scale ranges, and mandatory comments.
-- Weighted totals are computed on the backend so every client sees identical results.
-- Jury members can revise scores until the president locks the session.
-- Each score records the submitting juror, timestamp, and device of origin.
+- Les modèles de notation définissent les critères, les pondérations, les plages d'échelle et les commentaires obligatoires.
+- Les totaux pondérés sont calculés côté backend afin que chaque client affiche des résultats identiques.
+- Les membres du jury peuvent modifier leurs notes jusqu'à ce que le président verrouille la session.
+- Chaque note enregistre le juré qui l'a soumise, l'horodatage et l'appareil d'origine.
 
-### Session management
+### Gestion des sessions
 
-- Create, configure, start, pause, resume, and close sessions.
-- Attach candidates, jury members, and a scoring template to each session.
-- Role-based access: the president controls the session lifecycle, jurors submit scores, and observers receive read-only views.
-- Session state transitions are logged to support audit trails.
+- Créer, configurer, démarrer, mettre en pause, reprendre et clôturer des sessions.
+- Associer à chaque session des candidats, des membres du jury et un modèle de notation.
+- Accès basé sur les rôles : le président contrôle le cycle de vie de la session, les jurés soumettent des notes et les observateurs disposent de vues en lecture seule.
+- Les transitions d'état de session sont journalisées pour assurer la traçabilité.
 
-### Candidate evaluation
+### Évaluation des candidats
 
-- Candidate profiles with supporting documents and notes.
-- Side-by-side comparison of scores and summary highlights.
-- Ranking view that updates as scores are submitted and reconciled.
-- Exportable reports in structured formats for record keeping.
+- Profils de candidats avec documents justificatifs et notes.
+- Comparaison côte à côte des notes et des points saillants des synthèses.
+- Vue de classement mise à jour au fur et à mesure de la soumission et de la réconciliation des notes.
+- Rapports exportables dans des formats structurés pour la tenue de registres.
 
-### Offline-first local network sync
+### Synchronisation réseau local hors ligne
 
-- Mobile scores are written to a local store before any network call.
-- An outbox queue tracks pending writes and retries with exponential backoff.
-- The desktop dashboard discovers the backend on the local network and syncs when reachable.
-- Conflict handling uses per-score version numbers and last-writer-wins only for non-scoring metadata. Score submissions are append-only and never silently overwritten.
+- Les notes mobiles sont écrites dans un magasin local avant tout appel réseau.
+- Une file d'envoi suit les écritures en attente et les renvoie avec un délai exponentiel.
+- Le tableau de bord desktop découvre le backend sur le réseau local et se synchronise dès qu'il est joignable.
+- La gestion des conflits utilise des numéros de version par note. Le dernier écrivain l'emporte uniquement pour les métadonnées hors notation. Les soumissions de notes sont en ajout seul et ne sont jamais écrasées silencieusement.
 
-## Tech Stack
+## Stack technique
 
-- Backend: Python 3.11+, FastAPI, Uvicorn, Pydantic, WebSockets
-- STT and LLM: pluggable provider adapters (configured via environment variables)
-- Desktop: Electron, React 19, TypeScript, Vite, pnpm
-- Mobile: Flutter (Dart), Riverpod, local SQLite storage
-- Data: SQLite for local persistence, Supabase (PostgreSQL) for cloud sync and backup
-- Tooling: Git, GitHub, pytest, Vitest, Flutter test
+- Backend : Python 3.11+, FastAPI, Uvicorn, Pydantic, WebSockets
+- STT et LLM : adaptateurs de fournisseurs interchangeables (configurés via des variables d'environnement)
+- Desktop : Electron, React 19, TypeScript, Vite, pnpm
+- Mobile : Flutter (Dart), Riverpod, stockage local SQLite
+- Données : SQLite pour la persistance locale, Supabase (PostgreSQL) pour la synchronisation et la sauvegarde dans le cloud
+- Outillage : Git, GitHub, pytest, Vitest, Flutter test
 
-## Project Structure
+## Structure du projet
 
 ```text
 jurymind-ai/
-├── backend/                    # FastAPI service
+├── backend/                    # Service FastAPI
 │   ├── app/
-│   │   ├── api/                # REST routers
-│   │   ├── ws/                 # WebSocket endpoints
-│   │   ├── core/               # config, logging, security
-│   │   ├── models/             # Pydantic schemas and ORM models
+│   │   ├── api/                # Routeurs REST
+│   │   ├── ws/                 # Points de terminaison WebSocket
+│   │   ├── core/               # configuration, journalisation, sécurité
+│   │   ├── models/             # Schémas Pydantic et modèles ORM
 │   │   ├── services/
-│   │   │   ├── stt/            # speech-to-text adapters
-│   │   │   ├── llm/            # LLM streaming adapters
-│   │   │   ├── scoring/        # weighted score computation
-│   │   │   └── sync/           # reconciliation and outbox handling
+│   │   │   ├── stt/            # adaptateurs de reconnaissance vocale
+│   │   │   ├── llm/            # adaptateurs de diffusion LLM
+│   │   │   ├── scoring/        # calcul des notes pondérées
+│   │   │   └── sync/           # réconciliation et gestion de la file d'envoi
 │   │   └── main.py
 │   ├── tests/
 │   ├── pyproject.toml
 │   └── .env.example
-├── desktop/                    # Electron + React 19 dashboard
-│   ├── electron/               # main and preload processes
+├── desktop/                    # Tableau de bord Electron + React 19
+│   ├── electron/               # processus principal et preload
 │   ├── src/
 │   │   ├── components/
-│   │   ├── features/           # session, transcript, summary, ranking
+│   │   ├── features/           # session, transcription, synthèse, classement
 │   │   ├── hooks/
 │   │   └── lib/
 │   ├── package.json
 │   ├── pnpm-lock.yaml
 │   └── tsconfig.json
-├── mobile/                     # Flutter jury client
+├── mobile/                     # Client Flutter pour les jurés
 │   ├── lib/
 │   │   ├── core/
-│   │   ├── features/           # sessions, candidates, scoring, outbox
+│   │   ├── features/           # sessions, candidats, notation, file d'envoi
 │   │   └── main.dart
 │   ├── test/
 │   └── pubspec.yaml
-├── docs/                       # architecture notes and diagrams
+├── docs/                       # notes d'architecture et schémas
 ├── README.md
 └── LICENSE
 ```
 
-## Getting Started
+## Démarrage
 
-### Prerequisites
+### Prérequis
 
 - Git
-- Python 3.11 or newer
-- Node.js 20 or newer and pnpm 9 or newer
-- Flutter SDK (stable channel) with a configured Android or iOS toolchain
-- A Supabase project (optional for purely local operation)
-- Access to an STT provider and an LLM provider, with API keys
+- Python 3.11 ou version ultérieure
+- Node.js 20 ou version ultérieure et pnpm 9 ou version ultérieure
+- SDK Flutter (canal stable) avec une chaîne d'outils Android ou iOS configurée
+- Un projet Supabase (facultatif pour un fonctionnement purement local)
+- Accès à un fournisseur STT et à un fournisseur LLM, avec des clés API
 
-### 1. Clone the repository
+### 1. Cloner le dépôt
 
 ```bash
 git clone https://github.com/justin2119/jurymind-ai.git
 cd jurymind-ai
 ```
 
-### 2. Backend setup
+### 2. Installation du backend
 
 ```bash
 cd backend
 python -m venv .venv
-source .venv/bin/activate   # Windows: .venv\Scripts\activate
+source .venv/bin/activate   # Windows : .venv\Scripts\activate
 pip install -e ".[dev]"
-cp .env.example .env       # then fill in provider keys and database settings
+cp .env.example .env       # puis renseignez les clés des fournisseurs et les paramètres de base de données
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
-The API documentation is served at `http://localhost:8000/docs`. Binding to `0.0.0.0` allows mobile devices on the same network to reach the backend.
+La documentation de l'API est disponible à l'adresse `http://localhost:8000/docs`. L'écoute sur `0.0.0.0` permet aux appareils mobiles du même réseau d'atteindre le backend.
 
-### 3. Desktop dashboard setup
+### 3. Installation du tableau de bord desktop
 
 ```bash
 cd desktop
 pnpm install
-cp .env.example .env       # set BACKEND_URL, for example http://192.168.1.20:8000
-pnpm dev                   # starts Vite and Electron in development mode
+cp .env.example .env       # définissez BACKEND_URL, par exemple http://192.168.1.20:8000
+pnpm dev                   # démarre Vite et Electron en mode développement
 ```
 
-To produce a distributable build:
+Pour produire une version distribuable :
 
 ```bash
 pnpm build
 pnpm package
 ```
 
-### 4. Mobile client setup
+### 4. Installation du client mobile
 
 ```bash
 cd mobile
@@ -202,11 +202,11 @@ flutter pub get
 flutter run --dart-define=API_BASE_URL=http://192.168.1.20:8000
 ```
 
-Replace the example address with the LAN address of the machine running the backend.
+Remplacez l'adresse d'exemple par l'adresse IP locale de la machine qui exécute le backend.
 
-### 5. Database
+### 5. Base de données
 
-For local development, SQLite is created automatically on first run at the path set by `DATABASE_URL`. To enable cloud sync, set `SUPABASE_URL` and `SUPABASE_SERVICE_KEY` in the backend environment and apply the migrations:
+Pour le développement local, SQLite est créé automatiquement au premier lancement, à l'emplacement défini par `DATABASE_URL`. Pour activer la synchronisation dans le cloud, définissez `SUPABASE_URL` et `SUPABASE_SERVICE_KEY` dans l'environnement du backend, puis appliquez les migrations :
 
 ```bash
 cd backend
@@ -215,33 +215,33 @@ alembic upgrade head
 
 ## Configuration
 
-Key backend environment variables (see `backend/.env.example`):
+Principales variables d'environnement du backend (voir `backend/.env.example`) :
 
-| Variable | Purpose |
+| Variable | Rôle |
 |---|---|
-| `DATABASE_URL` | SQLite or PostgreSQL connection string |
-| `SUPABASE_URL` | Supabase project URL for cloud sync (optional) |
-| `SUPABASE_SERVICE_KEY` | Server-side Supabase key (never ship to clients) |
-| `STT_PROVIDER` | Name of the speech-to-text adapter to use |
-| `STT_API_KEY` | Credential for the STT provider |
-| `LLM_PROVIDER` | Name of the LLM adapter used for summaries |
-| `LLM_API_KEY` | Credential for the LLM provider |
-| `SUMMARY_WINDOW_SECONDS` | Length of the rolling window used for summaries |
-| `JWT_SECRET` | Signing secret for session and device tokens |
+| `DATABASE_URL` | Chaîne de connexion SQLite ou PostgreSQL |
+| `SUPABASE_URL` | URL du projet Supabase pour la synchronisation cloud (facultatif) |
+| `SUPABASE_SERVICE_KEY` | Clé Supabase côté serveur (ne jamais la diffuser aux clients) |
+| `STT_PROVIDER` | Nom de l'adaptateur de reconnaissance vocale à utiliser |
+| `STT_API_KEY` | Identifiant du fournisseur STT |
+| `LLM_PROVIDER` | Nom de l'adaptateur LLM utilisé pour les synthèses |
+| `LLM_API_KEY` | Identifiant du fournisseur LLM |
+| `SUMMARY_WINDOW_SECONDS` | Durée de la fenêtre glissante utilisée pour les synthèses |
+| `JWT_SECRET` | Secret de signature des jetons de session et d'appareil |
 
-The desktop app reads `BACKEND_URL`. The mobile app reads `API_BASE_URL` at build time through `--dart-define`.
+L'application desktop lit `BACKEND_URL`. L'application mobile lit `API_BASE_URL` au moment de la compilation, via `--dart-define`.
 
-## Offline-First Local Network Sync
+## Synchronisation réseau local hors ligne
 
-1. Jury members submit scores on the Flutter client. Each score is saved to the local SQLite store with a client-generated UUID and a monotonically increasing device sequence number.
-2. The outbox worker attempts to post pending scores to the backend. If the backend is unreachable, the worker backs off and retries.
-3. The backend deduplicates by UUID, so retried submissions are idempotent.
-4. The desktop dashboard receives accepted scores over the WebSocket and updates the ranking view.
-5. When cloud sync is configured, the backend pushes accepted records to Supabase in batches and records a sync cursor so no record is skipped after a restart.
+1. Les membres du jury soumettent leurs notes sur le client Flutter. Chaque note est enregistrée dans le magasin SQLite local avec un UUID généré par le client et un numéro de séquence croissant par appareil.
+2. Le worker de la file d'envoi tente de transmettre les notes en attente au backend. Si le backend est injoignable, le worker attend puis réessaie.
+3. Le backend dédoublonne par UUID, de sorte que les soumissions renvoyées sont idempotentes.
+4. Le tableau de bord desktop reçoit les notes acceptées via le WebSocket et met à jour la vue de classement.
+5. Lorsque la synchronisation cloud est configurée, le backend envoie les enregistrements acceptés à Supabase par lots et enregistre un curseur de synchronisation afin qu'aucun enregistrement ne soit ignoré après un redémarrage.
 
-This design means a jury can continue scoring during a network outage, and no submitted score is lost or duplicated when connectivity returns.
+Cette conception permet au jury de continuer à noter pendant une panne réseau, sans qu'aucune note soumise ne soit perdue ou dupliquée au retour de la connexion.
 
-## Testing
+## Tests
 
 ```bash
 # Backend
@@ -254,21 +254,21 @@ cd desktop && pnpm test
 cd mobile && flutter test
 ```
 
-## Roadmap
+## Feuille de route
 
-- Multi-session dashboards for concurrent panels
-- Additional STT and LLM provider adapters
-- Exportable PDF session reports
-- Signed audit log for session transitions and score changes
-- Accessibility review of the scoring grid
+- Tableaux de bord multi-sessions pour les jurys simultanés
+- Adaptateurs supplémentaires pour les fournisseurs STT et LLM
+- Rapports de session exportables au format PDF
+- Journal d'audit signé pour les transitions de session et les modifications de notes
+- Revue d'accessibilité de la grille de notation
 
-## Contributing
+## Contribuer
 
-1. Create a feature branch from `main`.
-2. Keep changes scoped to one component where possible.
-3. Add or update tests for behavior changes.
-4. Open a pull request with a clear description and screenshots for UI changes.
+1. Créez une branche de fonctionnalité à partir de `main`.
+2. Limitez les modifications à un seul composant lorsque cela est possible.
+3. Ajoutez ou mettez à jour les tests pour les changements de comportement.
+4. Ouvrez une pull request avec une description claire et des captures d'écran pour les changements d'interface.
 
-## License
+## Licence
 
-This project does not yet declare a license. Add a `LICENSE` file before distributing the software.
+Ce projet ne déclare pas encore de licence. Ajoutez un fichier `LICENSE` avant toute distribution du logiciel.
