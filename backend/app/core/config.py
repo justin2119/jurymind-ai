@@ -25,6 +25,11 @@ class Settings(BaseSettings):
     llm_base_url: str = "https://api.rodiumai.io/v1"
     llm_model: str = "openai/gpt-4o"
     llm_timeout_seconds: float = 30.0
+    openai_api_key: str | None = None
+    transcription_model: str = "whisper-1"
+    transcription_language: str = "fr"
+    transcription_timeout_seconds: float = 60.0
+    transcription_max_upload_bytes: int = 25 * 1024 * 1024
 
     @property
     def cors_origin_list(self) -> list[str]:
