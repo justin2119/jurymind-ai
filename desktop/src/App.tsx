@@ -6,6 +6,7 @@ import { api, ApiError } from "./lib/api";
 import type { Candidate, Criteria, Session } from "./lib/types";
 
 type Theme = "light" | "dark";
+type View = "setup" | "live";
 
 export default function App() {
   const [theme, setTheme] = useState<Theme>("dark");
@@ -15,7 +16,7 @@ export default function App() {
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [newTitle, setNewTitle] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [view, setView] = useState<"setup" | "live">("setup");
+  const [view, setView] = useState<View>("setup");
 
   const selected = sessions.find((item) => item.id === selectedId) ?? null;
 
@@ -74,6 +75,9 @@ export default function App() {
       setError(caught instanceof ApiError ? caught.message : "Could not create session");
     }
   };
+
+  const toggleButtonClass = (active: boolean): string =>
+    `rounded-lg px-3 py-1.5 ${active ? "bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900" : ""}`;
 
   return (
     <div className="flex min-h-screen">
@@ -142,26 +146,12 @@ export default function App() {
                 <p className="text-sm text-slate-500">Status: {selected.status}</p>
               </div>
               <div className="flex rounded-xl border border-slate-300 p-1 text-sm dark:border-slate-700">
-                {("setup" as const, "live" as const)
-                  ? (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => setView("setup")}
-                        className={`rounded-lg px-3 py-1.5 ${view === "setup" ? "bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900" : ""}`}
-                      >
-                        Setup
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setView("live")}
-                        className={`rounded-lg px-3 py-1.5 ${view === "live" ? "bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900" : ""}`}
-                      >
-                        Live
-                      </button>
-                    </>
-                  )
-                  : null}
+                <button type="button" onClick={() => setView("setup")} className={toggleButtonClass(view === "setup")}>
+                  Setup
+                </button>
+                <button type="button" onClick={() => setView("live")} className={toggleButtonClass(view === "live")}>
+                  Live
+                </button>
               </div>
             </div>
 
