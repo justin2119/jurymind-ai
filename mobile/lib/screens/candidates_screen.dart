@@ -1,0 +1,102 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../core/theme.dart';
+import '../models/candidate.dart';
+import '../providers/scoring_provider.dart';
+import '../providers/session_provider.dart';
+import '../providers/websocket_provider.dart';
+
+class CandidatesScreen extends ConsumerWidget {
+  const CandidatesScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final jury = ref.watch(juryContextProvider);
+    if (jury == null) return const SizedBox.shrink();
+    final sessionId = jury.session.id;
+    final candidates = ref.watch(candidatesProvider(sessionId));
+    final live = ref.watch(liveSessionProvider(sessionId));
+    final outbox = ref.watch(outboxProvider);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Pitch queue'),
+        actions: [
+          if (outbox.isNotEmpty)
+            TextButton.icon(
+              onPressed: () async {
+                final sent = await ref.read(outboxProvider.notifier).flush();
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Sent $sent queued evaluation(s).')),
+                  );
+                }
+              },
+              icon: const Icon(Icons.sync),
+              label: Text('Retry ${outbox.length}'),
+            ),
+        ],
+      ),
+      body: candidates.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (error, _) => Center(child: Text('Could not load candidates: $error')),
+        data: (list) {
+          if (list.isEmpty) {
+            return const Center(child: Text('No candidates in this session yet.'));
+          }
+          return RefreshIndicator(
+            onRefresh: () async => ref.refresh(candidatesProvider(sessionId).future),
+            child: ListView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: list.length,
+              itemBuilder: (context, index) {
+                final candidate = list[index];
+                final isLive = candidate.id == live.activeCandidateId;
+                return _CandidateTile(
+                  candidate: candidate,
+                  isLive: isLive,
+                  onTap: () => context.push('/evaluate/${candidate.id}'),
+                );
+              },
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _CandidateTile extends StatelessWidget {
+  const _CandidateTile({required this.candidate, required this.isLive, required this.onTap});
+
+  final Candidate candidate;
+  final bool isLive;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final label = isLive ? 'pitching' : candidate.status;
+    final color = AppTheme.statusColor(label);
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: ListTile(
+        contentPadding: const EdgeInsets.all(16),
+        onTap: onTap,
+        leading: CircleAvatar(
+          backgroundColor: color.withValues(alpha: 0.15),
+          child: Text('${candidate.pitchOrder}', style: TextStyle(color: color)),
+        ),
+        title: Text(candidate.name, style: theme.textTheme.titleMedium),
+        subtitle: Text(candidate.projectName),
+        trailing: Chip(
+          label: Text(label),
+          side: BorderSide(color: color),
+          labelStyle: TextStyle(color: color),
+        ),
+      ),
+    );
+  }
+}
