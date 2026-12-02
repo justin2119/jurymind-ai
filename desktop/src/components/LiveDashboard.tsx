@@ -28,6 +28,12 @@ interface TimerState {
   receivedAt: number;
 }
 
+const CANDIDATE_STATUS_LABELS: Record<string, string> = {
+  pending: "En attente",
+  pitching: "En cours",
+  evaluated: "Terminé",
+};
+
 export default function LiveDashboard({ session, candidates, onCandidatesChanged }: LiveDashboardProps) {
   const [activeId, setActiveId] = useState<number | null>(null);
   const [transcripts, setTranscripts] = useState<Record<number, string>>({});
@@ -43,7 +49,7 @@ export default function LiveDashboard({ session, candidates, onCandidatesChanged
       const data = await api.getResults(session.id);
       setResults(data.results);
     } catch {
-      // keep last known results
+      // Conserver les derniers résultats connus
     }
   }, [session.id]);
 
@@ -110,7 +116,7 @@ export default function LiveDashboard({ session, candidates, onCandidatesChanged
       if (status === "pitching") setActiveId(candidate.id);
       await onCandidatesChanged();
     } catch (caught) {
-      setActionError(caught instanceof ApiError ? caught.message : "Could not update candidate");
+      setActionError(caught instanceof ApiError ? caught.message : "Impossible de mettre à jour le candidat");
     }
   };
 
@@ -131,13 +137,13 @@ export default function LiveDashboard({ session, candidates, onCandidatesChanged
         },
       }));
     } catch (caught) {
-      setAnalysisError(caught instanceof ApiError ? caught.message : "Analysis failed");
+      setAnalysisError(caught instanceof ApiError ? caught.message : "L'analyse a échoué");
     } finally {
       setAnalyzing(false);
     }
   };
 
-  const socketLabel = socketStatus === "open" ? "Live" : socketStatus === "connecting" ? "Connecting" : "Offline";
+  const socketLabel = socketStatus === "open" ? "En direct" : socketStatus === "connecting" ? "Connexion..." : "Hors ligne";
   const socketColor = socketStatus === "open" ? "bg-success" : socketStatus === "connecting" ? "bg-amber" : "bg-coral";
   const linkClass =
     "rounded-lg border border-line bg-surface-raised px-3 py-1.5 text-sm font-medium text-slate-200 hover:border-line-strong";
@@ -151,10 +157,10 @@ export default function LiveDashboard({ session, candidates, onCandidatesChanged
         </div>
         <div className="flex gap-2">
           <a href={exportUrl(session.id, "csv")} download className={linkClass}>
-            Export CSV
+            Exporter CSV
           </a>
           <a href={exportUrl(session.id, "json")} download className={linkClass}>
-            Export JSON
+            Exporter JSON
           </a>
         </div>
       </div>
@@ -163,7 +169,7 @@ export default function LiveDashboard({ session, candidates, onCandidatesChanged
 
       <div className="grid gap-4 xl:grid-cols-3">
         <div className="space-y-4 xl:col-span-2">
-          <Card title="Active candidate">
+          <Card title="Candidat en cours">
             {activeCandidate ? (
               <div className="grid gap-6 md:grid-cols-[220px_1fr]">
                 <div className="space-y-4">
@@ -179,22 +185,22 @@ export default function LiveDashboard({ session, candidates, onCandidatesChanged
                   />
                 </div>
                 <div className="space-y-2">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">Live transcript</h3>
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">Transcription en direct</h3>
                   <TranscriptionStream text={activeTranscript} />
                 </div>
               </div>
             ) : (
-              <p className="text-sm text-slate-400">No candidate is pitching. Pick one from the queue.</p>
+              <p className="text-sm text-slate-400">Aucun candidat ne présente. Choisissez-en un dans la file.</p>
             )}
           </Card>
 
-          <Card title="Jury scores">
+          <Card title="Notes du jury">
             <ScoreGrid results={results} />
           </Card>
         </div>
 
         <div className="space-y-4">
-          <Card title="AI insights">
+          <Card title="Analyses IA">
             <AiInsights
               insight={activeInsight}
               onAnalyze={() => void analyze()}
@@ -203,9 +209,9 @@ export default function LiveDashboard({ session, candidates, onCandidatesChanged
             />
           </Card>
 
-          <Card title="Pitch queue">
+          <Card title="File de présentation">
             <ul className="space-y-2">
-              {candidates.length === 0 && <li className="text-sm text-slate-400">Add candidates in setup</li>}
+              {candidates.length === 0 && <li className="text-sm text-slate-400">Ajoutez des candidats dans la configuration</li>}
               {candidates.map((candidate) => (
                 <li
                   key={candidate.id}
@@ -216,7 +222,7 @@ export default function LiveDashboard({ session, candidates, onCandidatesChanged
                       {candidate.pitch_order}. {candidate.name}
                     </p>
                     <p className={`text-xs ${candidate.status === "evaluated" ? "text-success" : candidate.status === "pitching" ? "text-amber" : "text-slate-400"}`}>
-                      {candidate.status}
+                      {CANDIDATE_STATUS_LABELS[candidate.status] ?? candidate.status}
                     </p>
                   </div>
                   {candidate.status !== "evaluated" && candidate.status !== "pitching" && (
@@ -225,7 +231,7 @@ export default function LiveDashboard({ session, candidates, onCandidatesChanged
                       onClick={() => void setStatus(candidate, "pitching")}
                       className="rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-bg-deep hover:bg-accent/90"
                     >
-                      Start pitch
+                      Démarrer la présentation
                     </button>
                   )}
                   {candidate.status === "pitching" && (
@@ -234,7 +240,7 @@ export default function LiveDashboard({ session, candidates, onCandidatesChanged
                       onClick={() => void setStatus(candidate, "pending")}
                       className="rounded-lg border border-coral px-3 py-1.5 text-xs font-semibold text-coral hover:bg-coral/10"
                     >
-                      Stop
+                      Arrêter
                     </button>
                   )}
                 </li>
