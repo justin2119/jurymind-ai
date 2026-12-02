@@ -17,6 +17,11 @@ export function wsUrlForSession(sessionId: number): string {
   return url.toString();
 }
 
+/** Direct link to the session results export (CSV or JSON). */
+export function exportUrl(sessionId: number, format: "csv" | "json"): string {
+  return `${BASE_URL}/api/sessions/${sessionId}/export/${format}`;
+}
+
 export class ApiError extends Error {
   constructor(
     public readonly status: number,

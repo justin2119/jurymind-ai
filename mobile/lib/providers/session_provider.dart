@@ -29,23 +29,16 @@ final juryContextProvider = StateNotifierProvider<JuryContextNotifier, JuryConte
   (ref) => JuryContextNotifier(),
 );
 
-/// Finds a session by access code. The backend has no code lookup, so this scans GET /api/sessions.
+/// Resolves an access code with GET /api/sessions/join/{access_code}. Throws ApiException(404) when no session matches.
 final sessionLookupProvider = Provider<Future<CompetitionSession> Function(String code)>((ref) {
   final api = ref.read(apiClientProvider);
-  return (String code) async {
-    final sessions = await api.request<List<CompetitionSession>>(
-      'GET',
-      '/api/sessions',
-      decode: (json) => (json as List)
-          .map((item) => CompetitionSession.fromJson(item as Map<String, dynamic>))
-          .toList(),
-    );
-    final normalized = code.trim().toUpperCase();
-    for (final session in sessions) {
-      if (session.accessCode.toUpperCase() == normalized) return session;
-    }
-    throw ApiException('No session matches that access code.', statusCode: 404);
-  };
+  return (String code) => api.request<CompetitionSession>(
+        'GET',
+        '/api/sessions/join/${Uri.encodeComponent(code.trim().toUpperCase())}',
+        decode: (json) => CompetitionSession.fromJson(
+          (json as Map<String, dynamic>)['session'] as Map<String, dynamic>,
+        ),
+      );
 });
 
 final criteriaProvider = FutureProvider.family<List<Criteria>, int>((ref, sessionId) {

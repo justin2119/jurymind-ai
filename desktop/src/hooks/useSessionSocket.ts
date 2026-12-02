@@ -1,21 +1,27 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { wsUrlForSession } from "../lib/api";
-import type { WsMessage } from "../lib/types";
+import type { WsEventType, WsMessage } from "../lib/types";
 
 const RECONNECT_DELAY_MS = 2000;
 
 export type SocketStatus = "connecting" | "open" | "closed";
 
+export interface SessionSocket {
+  status: SocketStatus;
+  send: (type: WsEventType, payload?: Record<string, unknown>) => void;
+}
+
 /**
- * Subscribes to the backend session WebSocket and reconnects after a drop.
+ * Subscribes to the backend session WebSocket, reconnects after a drop, and exposes send().
  * The handler is read through a ref, so changing it does not reconnect.
  */
 export function useSessionSocket(
   sessionId: number | null,
   onMessage: (message: WsMessage) => void,
-): SocketStatus {
+): SessionSocket {
   const [status, setStatus] = useState<SocketStatus>("closed");
   const handlerRef = useRef(onMessage);
+  const socketRef = useRef<WebSocket | null>(null);
 
   useEffect(() => {
     handlerRef.current = onMessage;
@@ -34,6 +40,7 @@ export function useSessionSocket(
     const connect = (): void => {
       setStatus("connecting");
       socket = new WebSocket(wsUrlForSession(sessionId));
+      socketRef.current = socket;
       socket.onopen = () => setStatus("open");
       socket.onmessage = (event: MessageEvent<string>) => {
         try {
@@ -56,9 +63,16 @@ export function useSessionSocket(
     return () => {
       disposed = true;
       if (reconnectTimer !== null) window.clearTimeout(reconnectTimer);
+      socketRef.current = null;
       socket?.close();
     };
   }, [sessionId]);
 
-  return status;
+  const send = useCallback((type: WsEventType, payload: Record<string, unknown> = {}): void => {
+    const socket = socketRef.current;
+    if (socket === null || socket.readyState !== WebSocket.OPEN) return;
+    socket.send(JSON.stringify({ type, payload }));
+  }, []);
+
+  return { status, send };
 }

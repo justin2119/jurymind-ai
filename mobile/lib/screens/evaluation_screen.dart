@@ -18,19 +18,55 @@ class EvaluationScreen extends ConsumerStatefulWidget {
 }
 
 class _EvaluationScreenState extends ConsumerState<EvaluationScreen> {
+  final _feedbackController = TextEditingController();
   bool _submitting = false;
+  bool _prefilled = false;
+  int? _existingId;
   String? _message;
+
+  @override
+  void initState() {
+    super.initState();
+    // Load an evaluation this jury member already submitted, so it can be edited instead of duplicated.
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      try {
+        final existing = await ref.read(existingEvaluationProvider(widget.candidateId).future);
+        if (mounted && existing != null) _applyExisting(existing);
+      } catch (_) {
+        // Leave the form blank if the lookup fails. Submitting will create a new evaluation.
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _feedbackController.dispose();
+    super.dispose();
+  }
+
+  void _applyExisting(Evaluation evaluation) {
+    if (_prefilled) return;
+    _prefilled = true;
+    final feedback = evaluation.feedback ?? '';
+    ref.read(scoreDraftProvider(widget.candidateId).notifier).load(evaluation.scores, feedback);
+    _feedbackController.text = feedback;
+    setState(() {
+      _existingId = evaluation.id;
+      _message = 'Editing your saved evaluation.';
+    });
+  }
 
   Future<void> _submit() async {
     final jury = ref.read(juryContextProvider);
     if (jury == null) return;
     final draft = ref.read(scoreDraftProvider(widget.candidateId));
     final trimmedFeedback = draft.feedback.trim();
+    final feedback = trimmedFeedback.isEmpty ? null : trimmedFeedback;
     final item = PendingEvaluation(
       candidateId: widget.candidateId,
       juryName: jury.juryName,
       scores: draft.scores,
-      feedback: trimmedFeedback.isEmpty ? null : trimmedFeedback,
+      feedback: feedback,
     );
 
     setState(() {
@@ -39,21 +75,36 @@ class _EvaluationScreenState extends ConsumerState<EvaluationScreen> {
     });
     final api = ref.read(apiClientProvider);
     try {
-      await api.request<Map<String, dynamic>>(
-        'POST',
-        '/api/evaluations',
-        body: item.toJson(),
-        decode: (json) => json as Map<String, dynamic>,
-      );
+      if (_existingId != null) {
+        final updated = await api.request<Evaluation>(
+          'PATCH',
+          '/api/evaluations/$_existingId',
+          body: {
+            'scores': draft.scores.map((key, value) => MapEntry(key.toString(), value)),
+            'feedback': feedback,
+          },
+          decode: (json) => Evaluation.fromJson(json as Map<String, dynamic>),
+        );
+        if (mounted) setState(() => _message = 'Evaluation updated.');
+        _existingId = updated.id;
+      } else {
+        final created = await api.request<Evaluation>(
+          'POST',
+          '/api/evaluations',
+          body: item.toJson(),
+          decode: (json) => Evaluation.fromJson(json as Map<String, dynamic>),
+        );
+        _existingId = created.id;
+        if (mounted) setState(() => _message = 'Evaluation submitted.');
+      }
       ref.invalidate(candidatesProvider(jury.session.id));
-      if (mounted) setState(() => _message = 'Evaluation submitted.');
     } on ApiException catch (error) {
-      if (error.isNetwork) {
+      if (!mounted) return;
+      if (error.isNetwork && _existingId == null) {
+        // Only new submissions can be queued. Edits need the server to be reachable.
         ref.read(outboxProvider.notifier).enqueue(item);
-        if (mounted) {
-          setState(() => _message = 'Offline. Saved and will retry when you reconnect.');
-        }
-      } else if (mounted) {
+        setState(() => _message = 'Offline. Saved and will retry when you reconnect.');
+      } else {
         setState(() => _message = error.message);
       }
     } finally {
@@ -70,7 +121,7 @@ class _EvaluationScreenState extends ConsumerState<EvaluationScreen> {
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Score pitch')),
+      appBar: AppBar(title: Text(_existingId == null ? 'Score pitch' : 'Edit evaluation')),
       body: criteriaAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) => Center(child: Text('Could not load criteria: $error')),
@@ -101,7 +152,7 @@ class _EvaluationScreenState extends ConsumerState<EvaluationScreen> {
                 ),
               const SizedBox(height: 12),
               TextFormField(
-                initialValue: draft.feedback,
+                controller: _feedbackController,
                 maxLength: AppConstants.maxFeedbackLength,
                 maxLines: 4,
                 decoration: const InputDecoration(labelText: 'Overall feedback (optional)'),
@@ -123,7 +174,7 @@ class _EvaluationScreenState extends ConsumerState<EvaluationScreen> {
                         height: 20,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Text('Submit evaluation'),
+                    : Text(_existingId == null ? 'Submit evaluation' : 'Save changes'),
               ),
             ],
           );
