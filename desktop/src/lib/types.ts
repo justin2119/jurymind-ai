@@ -53,10 +53,12 @@ export interface Transcription {
   created_at: string;
 }
 
+export type TimerEventType = "TIMER_START" | "TIMER_PAUSE" | "TIMER_RESET" | "TIMER_TICK";
+
 export type WsEventType =
   | "SESSION_STATE_CHANGED"
   | "CANDIDATE_ACTIVE"
-  | "TIMER_TICK"
+  | TimerEventType
   | "TRANSCRIPTION_CHUNK"
   | "AI_INSIGHT"
   | "EVALUATION_SUBMITTED";
@@ -66,6 +68,17 @@ export interface WsMessage {
   session_id: number;
   payload: Record<string, unknown>;
   sent_at: string;
+}
+
+/** Server-authoritative pitch timer snapshot, broadcast on every timer event. */
+export interface TimerSnapshot {
+  candidate_id: number | null;
+  duration_seconds: number;
+  elapsed_seconds: number;
+  remaining_seconds: number;
+  is_running: boolean;
+  started_at: string | null;
+  expired: boolean;
 }
 
 export interface TranscriptionChunkPayload {

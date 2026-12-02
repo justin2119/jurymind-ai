@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart';
@@ -6,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../models/candidate.dart';
+import '../models/timer.dart';
 import '../providers/session_provider.dart';
 import '../providers/websocket_provider.dart';
 
@@ -18,9 +20,16 @@ class DashboardScreen extends ConsumerStatefulWidget {
 
 class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   Timer? _ticker;
-  int _elapsedSeconds = 0;
-  int? _timedCandidateId;
   bool _showInsights = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Redraws once a second so the countdown moves between server events.
+    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
 
   @override
   void dispose() {
@@ -28,22 +37,17 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     super.dispose();
   }
 
-  /// Local timer that restarts whenever a new candidate becomes active. The backend emits no timer events.
-  void _syncTimer(int? activeId) {
-    if (activeId == _timedCandidateId) return;
-    _timedCandidateId = activeId;
-    _elapsedSeconds = 0;
-    _ticker?.cancel();
-    if (activeId != null) {
-      _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
-        if (mounted) setState(() => _elapsedSeconds++);
-      });
-    }
+  /// Seconds left on the shared timer, or null when no timer belongs to the active candidate.
+  int? _remainingSeconds(TimerSnapshot? timer, int? activeCandidateId) {
+    if (timer == null || timer.candidateId != activeCandidateId) return null;
+    if (!timer.isRunning) return timer.remainingSeconds.round();
+    final sinceReceipt = DateTime.now().difference(timer.receivedAt).inMilliseconds / 1000;
+    return math.max(0, timer.remainingSeconds - sinceReceipt).round();
   }
 
-  String _formatElapsed() {
-    final minutes = (_elapsedSeconds ~/ 60).toString().padLeft(2, '0');
-    final seconds = (_elapsedSeconds % 60).toString().padLeft(2, '0');
+  String _format(int totalSeconds) {
+    final minutes = (totalSeconds ~/ 60).toString().padLeft(2, '0');
+    final seconds = (totalSeconds % 60).toString().padLeft(2, '0');
     return '$minutes:$seconds';
   }
 
@@ -56,13 +60,14 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final candidates = ref.watch(candidatesProvider(sessionId));
     final theme = Theme.of(context);
 
-    _syncTimer(live.activeCandidateId);
-
     final list = candidates.valueOrNull ?? const <Candidate>[];
     Candidate? active;
     for (final candidate in list) {
       if (candidate.id == live.activeCandidateId) active = candidate;
     }
+
+    final remaining = _remainingSeconds(live.timer, live.activeCandidateId);
+    final timerRunning = live.timer != null && live.timer!.candidateId == live.activeCandidateId && live.timer!.isRunning;
 
     return Scaffold(
       appBar: AppBar(
@@ -121,11 +126,17 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                               Icon(Icons.timer_outlined, color: theme.colorScheme.primary),
                               const SizedBox(width: 8),
                               Text(
-                                _formatElapsed(),
+                                remaining == null ? '--:--' : _format(remaining),
                                 style: theme.textTheme.displaySmall?.copyWith(
                                   fontFeatures: const [FontFeature.tabularFigures()],
                                 ),
                               ),
+                              const SizedBox(width: 12),
+                              if (remaining != null)
+                                Text(
+                                  timerRunning ? 'Running' : 'Paused',
+                                  style: theme.textTheme.labelLarge,
+                                ),
                             ],
                           ),
                           const SizedBox(height: 12),

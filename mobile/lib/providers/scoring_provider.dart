@@ -37,12 +37,34 @@ class ScoreDraftNotifier extends StateNotifier<ScoreDraft> {
   }
 
   void setFeedback(String text) => state = state.copyWith(feedback: text);
+
+  /// Replaces the draft with a saved evaluation so the jury member can edit it.
+  void load(Map<int, double> scores, String feedback) =>
+      state = ScoreDraft(scores: scores, feedback: feedback);
 }
 
 final scoreDraftProvider =
     StateNotifierProvider.autoDispose.family<ScoreDraftNotifier, ScoreDraft, int>(
   (ref, candidateId) => ScoreDraftNotifier(),
 );
+
+/// The current jury member's saved evaluation for a candidate, or null if none exists yet.
+final existingEvaluationProvider =
+    FutureProvider.autoDispose.family<Evaluation?, int>((ref, candidateId) async {
+  final jury = ref.watch(juryContextProvider);
+  if (jury == null) return null;
+  final api = ref.read(apiClientProvider);
+  try {
+    return await api.request<Evaluation>(
+      'GET',
+      '/api/evaluations/candidate/$candidateId/jury/${Uri.encodeComponent(jury.juryName)}',
+      decode: (json) => Evaluation.fromJson(json as Map<String, dynamic>),
+    );
+  } on ApiException catch (error) {
+    if (error.statusCode == 404) return null;
+    rethrow;
+  }
+});
 
 /// Evaluations that failed because of a network error. Retried on demand.
 class OutboxNotifier extends StateNotifier<List<PendingEvaluation>> {

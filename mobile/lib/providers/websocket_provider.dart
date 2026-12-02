@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/constants.dart';
 import '../core/ws_client.dart';
+import '../models/timer.dart';
 import '../models/ws_message.dart';
 
 class LiveState {
@@ -12,6 +13,7 @@ class LiveState {
     this.activeCandidateId,
     this.transcript = '',
     this.insight,
+    this.timer,
     this.lastEvent,
   });
 
@@ -19,6 +21,7 @@ class LiveState {
   final int? activeCandidateId;
   final String transcript;
   final Map<String, dynamic>? insight;
+  final TimerSnapshot? timer;
   final WsMessage? lastEvent;
 
   LiveState copyWith({
@@ -26,6 +29,7 @@ class LiveState {
     int? activeCandidateId,
     String? transcript,
     Map<String, dynamic>? insight,
+    TimerSnapshot? timer,
     WsMessage? lastEvent,
     bool clearInsight = false,
   }) =>
@@ -34,6 +38,7 @@ class LiveState {
         activeCandidateId: activeCandidateId ?? this.activeCandidateId,
         transcript: transcript ?? this.transcript,
         insight: clearInsight ? null : (insight ?? this.insight),
+        timer: timer ?? this.timer,
         lastEvent: lastEvent ?? this.lastEvent,
       );
 }
@@ -72,6 +77,16 @@ class LiveSessionNotifier extends StateNotifier<LiveState> {
         break;
       case 'AI_INSIGHT':
         state = state.copyWith(insight: message.payload, lastEvent: message);
+        break;
+      case 'TIMER_START':
+      case 'TIMER_PAUSE':
+      case 'TIMER_RESET':
+      case 'TIMER_TICK':
+        // The payload is the full server-side timer snapshot, so replace the local copy.
+        state = state.copyWith(
+          timer: TimerSnapshot.fromJson(message.payload, DateTime.now()),
+          lastEvent: message,
+        );
         break;
       default:
         state = state.copyWith(lastEvent: message);

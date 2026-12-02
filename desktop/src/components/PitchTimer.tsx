@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
+import type { TimerSnapshot, WsEventType } from "../lib/types";
 
 const DEFAULT_SECONDS = 300;
+const DURATION_OPTIONS_MINUTES = [3, 5, 7, 10, 15];
+const HEARTBEAT_MS = 5000;
 
 function format(totalSeconds: number): string {
   const minutes = Math.floor(totalSeconds / 60);
@@ -8,39 +11,60 @@ function format(totalSeconds: number): string {
   return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
 }
 
-/** Local pitch timer. It counts down from the chosen duration and does not talk to the backend. */
-export default function PitchTimer() {
+interface PitchTimerProps {
+  candidateId: number;
+  /** Latest server snapshot, or null before any timer event. */
+  timer: TimerSnapshot | null;
+  /** Local time the snapshot arrived, used to count down smoothly while running. */
+  receivedAt: number | null;
+  send: (type: WsEventType, payload?: Record<string, unknown>) => void;
+}
+
+/**
+ * Controlled pitch timer. Buttons send TIMER_* events, and the server snapshot drives the display,
+ * so every connected desktop and mobile client shows the same countdown.
+ */
+export default function PitchTimer({ candidateId, timer, receivedAt, send }: PitchTimerProps) {
   const [duration, setDuration] = useState<number>(DEFAULT_SECONDS);
-  const [remaining, setRemaining] = useState<number>(DEFAULT_SECONDS);
-  const [running, setRunning] = useState<boolean>(false);
+  const [, setTick] = useState<number>(0);
+
+  const snapshot = timer !== null && timer.candidate_id === candidateId ? timer : null;
+  const running = snapshot?.is_running ?? false;
+
+  let remainingRaw = duration;
+  if (snapshot !== null) {
+    remainingRaw =
+      snapshot.is_running && receivedAt !== null
+        ? snapshot.remaining_seconds - (Date.now() - receivedAt) / 1000
+        : snapshot.remaining_seconds;
+  }
+  const remaining = Math.max(0, Math.floor(remainingRaw));
+  const overtime = snapshot !== null && remaining === 0;
+
+  const serverDuration = snapshot?.duration_seconds;
+  useEffect(() => {
+    if (serverDuration !== undefined) setDuration(serverDuration);
+  }, [serverDuration]);
 
   useEffect(() => {
     if (!running) return;
-    const id = window.setInterval(() => {
-      setRemaining((value) => {
-        if (value <= 1) {
-          setRunning(false);
-          return 0;
-        }
-        return value - 1;
-      });
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [running]);
+    // Redraw each half second for a smooth countdown, and send a heartbeat tick so late joiners stay current.
+    const redraw = window.setInterval(() => setTick((value) => value + 1), 500);
+    const heartbeat = window.setInterval(() => send("TIMER_TICK"), HEARTBEAT_MS);
+    return () => {
+      window.clearInterval(redraw);
+      window.clearInterval(heartbeat);
+    };
+  }, [running, send]);
 
-  const reset = (): void => {
-    setRunning(false);
-    setRemaining(duration);
-  };
+  useEffect(() => {
+    // The server does not stop the clock at zero, so the president's client pauses it.
+    if (running && remaining === 0) send("TIMER_PAUSE");
+  }, [running, remaining, send]);
 
-  const changeDuration = (minutes: number): void => {
-    const seconds = minutes * 60;
-    setDuration(seconds);
-    setRunning(false);
-    setRemaining(seconds);
-  };
-
-  const overtime = remaining === 0;
+  const start = (): void => send("TIMER_START", { candidate_id: candidateId, duration_seconds: duration });
+  const pause = (): void => send("TIMER_PAUSE");
+  const reset = (): void => send("TIMER_RESET");
 
   return (
     <div className="flex flex-col items-center gap-4">
@@ -53,8 +77,8 @@ export default function PitchTimer() {
       <div className="flex gap-2">
         <button
           type="button"
-          onClick={() => setRunning((value) => !value)}
-          disabled={remaining === 0}
+          onClick={running ? pause : start}
+          disabled={remaining === 0 && !running}
           className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
         >
           {running ? "Pause" : "Start"}
@@ -71,10 +95,11 @@ export default function PitchTimer() {
         Duration
         <select
           value={duration / 60}
-          onChange={(event) => changeDuration(Number(event.target.value))}
-          className="rounded-lg border border-slate-300 bg-transparent px-2 py-1 dark:border-slate-700"
+          disabled={running}
+          onChange={(event) => setDuration(Number(event.target.value) * 60)}
+          className="rounded-lg border border-slate-300 bg-transparent px-2 py-1 disabled:opacity-50 dark:border-slate-700"
         >
-          {[3, 5, 7, 10, 15].map((minutes) => (
+          {DURATION_OPTIONS_MINUTES.map((minutes) => (
             <option key={minutes} value={minutes}>
               {minutes} min
             </option>

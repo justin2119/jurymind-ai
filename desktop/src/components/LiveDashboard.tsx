@@ -4,7 +4,7 @@ import PitchTimer from "./PitchTimer";
 import TranscriptionStream from "./TranscriptionStream";
 import AiInsights from "./AiInsights";
 import ScoreGrid from "./ScoreGrid";
-import { api, ApiError } from "../lib/api";
+import { api, ApiError, exportUrl } from "../lib/api";
 import { useSessionSocket } from "../hooks/useSessionSocket";
 import type {
   AiInsightPayload,
@@ -12,6 +12,7 @@ import type {
   CandidateActivePayload,
   CandidateResult,
   Session,
+  TimerSnapshot,
   TranscriptionChunkPayload,
   WsMessage,
 } from "../lib/types";
@@ -22,11 +23,17 @@ interface LiveDashboardProps {
   onCandidatesChanged: () => Promise<void>;
 }
 
+interface TimerState {
+  snapshot: TimerSnapshot;
+  receivedAt: number;
+}
+
 export default function LiveDashboard({ session, candidates, onCandidatesChanged }: LiveDashboardProps) {
   const [activeId, setActiveId] = useState<number | null>(null);
   const [transcripts, setTranscripts] = useState<Record<number, string>>({});
   const [insights, setInsights] = useState<Record<number, AiInsightPayload>>({});
   const [results, setResults] = useState<CandidateResult[]>([]);
+  const [timer, setTimer] = useState<TimerState | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -73,19 +80,24 @@ export default function LiveDashboard({ session, candidates, onCandidatesChanged
           void onCandidatesChanged();
           break;
         }
+        case "TIMER_START":
+        case "TIMER_PAUSE":
+        case "TIMER_RESET":
+        case "TIMER_TICK":
+          setTimer({ snapshot: message.payload as unknown as TimerSnapshot, receivedAt: Date.now() });
+          break;
         case "EVALUATION_SUBMITTED":
           void refreshResults();
           void onCandidatesChanged();
           break;
         case "SESSION_STATE_CHANGED":
-        case "TIMER_TICK":
           break;
       }
     },
     [onCandidatesChanged, refreshResults],
   );
 
-  const socketStatus = useSessionSocket(session.id, handleMessage);
+  const { status: socketStatus, send } = useSessionSocket(session.id, handleMessage);
 
   const activeCandidate = candidates.find((item) => item.id === activeId) ?? null;
   const activeInsight = activeId !== null ? (insights[activeId] ?? null) : null;
@@ -127,12 +139,24 @@ export default function LiveDashboard({ session, candidates, onCandidatesChanged
 
   const socketLabel = socketStatus === "open" ? "Live" : socketStatus === "connecting" ? "Connecting" : "Offline";
   const socketColor = socketStatus === "open" ? "bg-emerald-500" : socketStatus === "connecting" ? "bg-amber-500" : "bg-rose-500";
+  const linkClass =
+    "rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800";
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
-        <span className={`h-2.5 w-2.5 rounded-full ${socketColor}`} />
-        {socketLabel}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
+          <span className={`h-2.5 w-2.5 rounded-full ${socketColor}`} />
+          {socketLabel}
+        </div>
+        <div className="flex gap-2">
+          <a href={exportUrl(session.id, "csv")} download className={linkClass}>
+            Export CSV
+          </a>
+          <a href={exportUrl(session.id, "json")} download className={linkClass}>
+            Export JSON
+          </a>
+        </div>
       </div>
 
       {actionError && <p className="text-sm text-rose-500">{actionError}</p>}
@@ -147,7 +171,12 @@ export default function LiveDashboard({ session, candidates, onCandidatesChanged
                     <p className="text-2xl font-semibold">{activeCandidate.name}</p>
                     <p className="text-sm text-slate-500 dark:text-slate-400">{activeCandidate.project_name}</p>
                   </div>
-                  <PitchTimer />
+                  <PitchTimer
+                    candidateId={activeCandidate.id}
+                    timer={timer?.snapshot ?? null}
+                    receivedAt={timer?.receivedAt ?? null}
+                    send={send}
+                  />
                 </div>
                 <div className="space-y-2">
                   <h3 className="text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">Live transcript</h3>
