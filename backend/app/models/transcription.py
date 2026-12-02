@@ -9,9 +9,9 @@ from app.db.session import Base
 
 
 class Transcription(Base):
-    """Transcript of a pitch plus AI-generated summary.
+    """Transcript of a pitch plus AI-generated analysis.
 
-    key_strengths and key_weaknesses are stored as JSON-encoded lists of strings.
+    key_strengths, key_weaknesses and suggested_questions are stored as JSON-encoded lists of strings.
     """
 
     __tablename__ = "transcriptions"
@@ -22,6 +22,7 @@ class Transcription(Base):
     ai_summary: Mapped[str | None] = mapped_column(Text, default=None)
     key_strengths: Mapped[str] = mapped_column(Text, default="[]")
     key_weaknesses: Mapped[str] = mapped_column(Text, default="[]")
+    suggested_questions: Mapped[str] = mapped_column(Text, default="[]")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     candidate: Mapped["Candidate"] = relationship(back_populates="transcriptions")
