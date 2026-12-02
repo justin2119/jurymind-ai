@@ -1,0 +1,118 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../core/constants.dart';
+import '../core/network.dart';
+import '../providers/session_provider.dart';
+
+class JoinScreen extends ConsumerStatefulWidget {
+  const JoinScreen({super.key});
+
+  @override
+  ConsumerState<JoinScreen> createState() => _JoinScreenState();
+}
+
+class _JoinScreenState extends ConsumerState<JoinScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _codeController = TextEditingController();
+  final _nameController = TextEditingController();
+  bool _loading = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _codeController.dispose();
+    _nameController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _join() async {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final lookup = ref.read(sessionLookupProvider);
+      final session = await lookup(_codeController.text);
+      ref.read(juryContextProvider.notifier).join(session, _nameController.text.trim());
+    } on ApiException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Form(
+                    key: _formKey,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text('Join a session', style: theme.textTheme.headlineSmall),
+                        const SizedBox(height: 8),
+                        Text(
+                          "Enter the access code shown on the president's screen.",
+                          style: theme.textTheme.bodyMedium,
+                        ),
+                        const SizedBox(height: 24),
+                        TextFormField(
+                          controller: _codeController,
+                          textCapitalization: TextCapitalization.characters,
+                          maxLength: AppConstants.accessCodeLength,
+                          decoration: const InputDecoration(labelText: 'Access code'),
+                          validator: (value) {
+                            final trimmed = value?.trim() ?? '';
+                            if (trimmed.length != AppConstants.accessCodeLength) {
+                              return 'Enter the ${AppConstants.accessCodeLength}-character code';
+                            }
+                            return null;
+                          },
+                        ),
+                        const SizedBox(height: 12),
+                        TextFormField(
+                          controller: _nameController,
+                          decoration: const InputDecoration(labelText: 'Jury name or member ID'),
+                          validator: (value) =>
+                              (value?.trim().isEmpty ?? true) ? 'Enter your name' : null,
+                        ),
+                        if (_error != null) ...[
+                          const SizedBox(height: 12),
+                          Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
+                        ],
+                        const SizedBox(height: 24),
+                        FilledButton(
+                          onPressed: _loading ? null : _join,
+                          child: _loading
+                              ? const SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                )
+                              : const Text('Join'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
