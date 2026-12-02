@@ -7,6 +7,12 @@ import type { Candidate, Criteria, Session } from "./lib/types";
 
 type View = "setup" | "live";
 
+const SESSION_STATUS_LABELS: Record<string, string> = {
+  draft: "Brouillon",
+  active: "Active",
+  closed: "Clôturée",
+};
+
 export default function App() {
   const [sessions, setSessions] = useState<Session[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -22,7 +28,7 @@ export default function App() {
     try {
       setSessions(await api.listSessions());
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "Cannot reach the backend");
+      setError(caught instanceof ApiError ? caught.message : "Impossible de joindre le backend");
     }
   }, []);
 
@@ -35,7 +41,7 @@ export default function App() {
       setCriteria(criteriaData);
       setCandidates(candidateData);
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "Could not load session");
+      setError(caught instanceof ApiError ? caught.message : "Impossible de charger la session");
     }
   }, []);
 
@@ -44,7 +50,7 @@ export default function App() {
   }, [loadSessions]);
 
   useEffect(() => {
-    // Dark navy theme is the default and only palette.
+    // Le thème bleu nuit foncé est le thème par défaut et le seul disponible.
     document.documentElement.classList.add("dark");
   }, []);
 
@@ -71,7 +77,7 @@ export default function App() {
       setSelectedId(created.id);
       setView("setup");
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "Could not create session");
+      setError(caught instanceof ApiError ? caught.message : "Impossible de créer la session");
     }
   };
 
@@ -88,10 +94,10 @@ export default function App() {
           <h1 className="text-lg font-bold text-white">JuryMind AI</h1>
         </div>
 
-        <Card title="New session" className="p-4">
+        <Card title="Nouvelle session" className="p-4">
           <input
             className="mb-2 w-full rounded-lg border border-line bg-bg-deep px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-accent focus:outline-none"
-            placeholder="Competition title"
+            placeholder="Titre de la compétition"
             value={newTitle}
             onChange={(event) => setNewTitle(event.target.value)}
           />
@@ -101,7 +107,7 @@ export default function App() {
             disabled={newTitle.trim().length === 0}
             className="w-full rounded-xl bg-accent px-3 py-2 text-sm font-semibold text-bg-deep hover:bg-accent/90 disabled:opacity-50"
           >
-            Create session
+            Créer la session
           </button>
         </Card>
 
@@ -122,7 +128,7 @@ export default function App() {
             >
               <p className="font-medium text-white">{item.title}</p>
               <p className="text-xs text-slate-400">
-                {item.status} / code {item.access_code}
+                {SESSION_STATUS_LABELS[item.status] ?? item.status} / code d'accès {item.access_code}
               </p>
             </button>
           ))}
@@ -132,20 +138,22 @@ export default function App() {
       <main className="flex-1 p-6">
         {error && <p className="mb-4 text-sm text-coral">{error}</p>}
         {selected === null ? (
-          <p className="text-slate-400">Create or select a competition session to begin.</p>
+          <p className="text-slate-400">Créez ou sélectionnez une session de compétition pour commencer.</p>
         ) : (
           <div className="space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
                 <h2 className="text-2xl font-bold text-white">{selected.title}</h2>
-                <p className="text-sm text-slate-400">Status: {selected.status}</p>
+                <p className="text-sm text-slate-400">
+                  Statut : {SESSION_STATUS_LABELS[selected.status] ?? selected.status}
+                </p>
               </div>
               <div className="flex rounded-xl border border-line bg-surface p-1">
                 <button type="button" onClick={() => setView("setup")} className={toggleButtonClass(view === "setup")}>
-                  Setup
+                  Configuration
                 </button>
                 <button type="button" onClick={() => setView("live")} className={toggleButtonClass(view === "live")}>
-                  Live
+                  En direct
                 </button>
               </div>
             </div>
