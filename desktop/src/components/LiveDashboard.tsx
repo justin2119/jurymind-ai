@@ -1,0 +1,217 @@
+import { useCallback, useEffect, useState } from "react";
+import Card from "./Card";
+import PitchTimer from "./PitchTimer";
+import TranscriptionStream from "./TranscriptionStream";
+import AiInsights from "./AiInsights";
+import ScoreGrid from "./ScoreGrid";
+import { api, ApiError } from "../lib/api";
+import { useSessionSocket } from "../hooks/useSessionSocket";
+import type {
+  AiInsightPayload,
+  Candidate,
+  CandidateActivePayload,
+  CandidateResult,
+  Session,
+  TranscriptionChunkPayload,
+  WsMessage,
+} from "../lib/types";
+
+interface LiveDashboardProps {
+  session: Session;
+  candidates: Candidate[];
+  onCandidatesChanged: () => Promise<void>;
+}
+
+export default function LiveDashboard({ session, candidates, onCandidatesChanged }: LiveDashboardProps) {
+  const [activeId, setActiveId] = useState<number | null>(null);
+  const [transcripts, setTranscripts] = useState<Record<number, string>>({});
+  const [insights, setInsights] = useState<Record<number, AiInsightPayload>>({});
+  const [results, setResults] = useState<CandidateResult[]>([]);
+  const [analyzing, setAnalyzing] = useState(false);
+  const [analysisError, setAnalysisError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const refreshResults = useCallback(async (): Promise<void> => {
+    try {
+      const data = await api.getResults(session.id);
+      setResults(data.results);
+    } catch {
+      // keep last known results
+    }
+  }, [session.id]);
+
+  useEffect(() => {
+    void refreshResults();
+  }, [refreshResults]);
+
+  useEffect(() => {
+    if (activeId === null) {
+      const pitching = candidates.find((item) => item.status === "pitching");
+      if (pitching) setActiveId(pitching.id);
+    }
+  }, [candidates, activeId]);
+
+  const handleMessage = useCallback(
+    (message: WsMessage): void => {
+      switch (message.type) {
+        case "TRANSCRIPTION_CHUNK": {
+          const payload = message.payload as unknown as TranscriptionChunkPayload;
+          setTranscripts((previous) => ({
+            ...previous,
+            [payload.candidate_id]: `${previous[payload.candidate_id] ?? ""} ${payload.text}`.trim(),
+          }));
+          break;
+        }
+        case "AI_INSIGHT": {
+          const payload = message.payload as unknown as AiInsightPayload;
+          setInsights((previous) => ({ ...previous, [payload.candidate_id]: payload }));
+          break;
+        }
+        case "CANDIDATE_ACTIVE": {
+          const payload = message.payload as unknown as CandidateActivePayload;
+          setActiveId(payload.candidate_id);
+          void onCandidatesChanged();
+          break;
+        }
+        case "EVALUATION_SUBMITTED":
+          void refreshResults();
+          void onCandidatesChanged();
+          break;
+        case "SESSION_STATE_CHANGED":
+        case "TIMER_TICK":
+          break;
+      }
+    },
+    [onCandidatesChanged, refreshResults],
+  );
+
+  const socketStatus = useSessionSocket(session.id, handleMessage);
+
+  const activeCandidate = candidates.find((item) => item.id === activeId) ?? null;
+  const activeInsight = activeId !== null ? (insights[activeId] ?? null) : null;
+  const activeTranscript = activeId !== null ? (transcripts[activeId] ?? "") : "";
+
+  const setStatus = async (candidate: Candidate, status: Candidate["status"]): Promise<void> => {
+    setActionError(null);
+    try {
+      await api.updateCandidateStatus(candidate.id, status);
+      if (status === "pitching") setActiveId(candidate.id);
+      await onCandidatesChanged();
+    } catch (caught) {
+      setActionError(caught instanceof ApiError ? caught.message : "Could not update candidate");
+    }
+  };
+
+  const analyze = async (): Promise<void> => {
+    if (activeId === null) return;
+    setAnalyzing(true);
+    setAnalysisError(null);
+    try {
+      const record = await api.analyzeCandidate(activeId);
+      setInsights((previous) => ({
+        ...previous,
+        [activeId]: {
+          candidate_id: activeId,
+          executive_summary: record.ai_summary ?? "",
+          key_strengths: record.key_strengths,
+          key_weaknesses: record.key_weaknesses,
+          suggested_questions: record.suggested_questions,
+        },
+      }));
+    } catch (caught) {
+      setAnalysisError(caught instanceof ApiError ? caught.message : "Analysis failed");
+    } finally {
+      setAnalyzing(false);
+    }
+  };
+
+  const socketLabel = socketStatus === "open" ? "Live" : socketStatus === "connecting" ? "Connecting" : "Offline";
+  const socketColor = socketStatus === "open" ? "bg-emerald-500" : socketStatus === "connecting" ? "bg-amber-500" : "bg-rose-500";
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
+        <span className={`h-2.5 w-2.5 rounded-full ${socketColor}`} />
+        {socketLabel}
+      </div>
+
+      {actionError && <p className="text-sm text-rose-500">{actionError}</p>}
+
+      <div className="grid gap-4 xl:grid-cols-3">
+        <div className="space-y-4 xl:col-span-2">
+          <Card title="Active candidate">
+            {activeCandidate ? (
+              <div className="grid gap-6 md:grid-cols-[220px_1fr]">
+                <div className="space-y-4">
+                  <div>
+                    <p className="text-2xl font-semibold">{activeCandidate.name}</p>
+                    <p className="text-sm text-slate-500 dark:text-slate-400">{activeCandidate.project_name}</p>
+                  </div>
+                  <PitchTimer />
+                </div>
+                <div className="space-y-2">
+                  <h3 className="text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">Live transcript</h3>
+                  <TranscriptionStream text={activeTranscript} />
+                </div>
+              </div>
+            ) : (
+              <p className="text-sm text-slate-500 dark:text-slate-400">No candidate is pitching. Pick one from the queue.</p>
+            )}
+          </Card>
+
+          <Card title="Jury scores">
+            <ScoreGrid results={results} />
+          </Card>
+        </div>
+
+        <div className="space-y-4">
+          <Card title="AI insights">
+            <AiInsights
+              insight={activeInsight}
+              onAnalyze={() => void analyze()}
+              analyzing={analyzing}
+              error={analysisError}
+            />
+          </Card>
+
+          <Card title="Pitch queue">
+            <ul className="space-y-2">
+              {candidates.length === 0 && <li className="text-sm text-slate-500">Add candidates in setup</li>}
+              {candidates.map((candidate) => (
+                <li
+                  key={candidate.id}
+                  className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 p-3 dark:border-slate-800"
+                >
+                  <div>
+                    <p className="text-sm font-medium">
+                      {candidate.pitch_order}. {candidate.name}
+                    </p>
+                    <p className="text-xs text-slate-500">{candidate.status}</p>
+                  </div>
+                  {candidate.status !== "evaluated" && candidate.status !== "pitching" && (
+                    <button
+                      type="button"
+                      onClick={() => void setStatus(candidate, "pitching")}
+                      className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-500"
+                    >
+                      Start pitch
+                    </button>
+                  )}
+                  {candidate.status === "pitching" && (
+                    <button
+                      type="button"
+                      onClick={() => void setStatus(candidate, "pending")}
+                      className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium dark:border-slate-700"
+                    >
+                      Stop
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+}

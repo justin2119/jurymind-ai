@@ -1,0 +1,73 @@
+import type {
+  Candidate,
+  CandidateStatus,
+  Criteria,
+  Session,
+  SessionResults,
+  Transcription,
+} from "./types";
+
+const BASE_URL: string = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000";
+
+export function wsUrlForSession(sessionId: number): string {
+  const url = new URL(BASE_URL);
+  url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+  url.pathname = `/ws/session/${sessionId}`;
+  url.search = "";
+  return url.toString();
+}
+
+export class ApiError extends Error {
+  constructor(
+    public readonly status: number,
+    message: string,
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`${BASE_URL}${path}`, {
+    ...init,
+    headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
+  });
+  if (!response.ok) {
+    let detail = response.statusText;
+    try {
+      const body = (await response.json()) as { detail?: unknown };
+      if (typeof body.detail === "string") detail = body.detail;
+    } catch {
+      // keep statusText
+    }
+    throw new ApiError(response.status, detail);
+  }
+  return (await response.json()) as T;
+}
+
+const json = (body: unknown): RequestInit => ({ method: "POST", body: JSON.stringify(body) });
+
+export const api = {
+  listSessions: () => request<Session[]>("/api/sessions"),
+  createSession: (title: string) => request<Session>("/api/sessions", json({ title })),
+  activateSession: (id: number) => request<Session>(`/api/sessions/${id}/activate`, { method: "POST" }),
+  listCriteria: (sessionId: number) => request<Criteria[]>(`/api/sessions/${sessionId}/criteria`),
+  addCriteria: (
+    sessionId: number,
+    body: { name: string; description: string | null; max_points: number; weight: number },
+  ) => request<Criteria>(`/api/sessions/${sessionId}/criteria`, json(body)),
+  listCandidates: (sessionId: number) =>
+    request<Candidate[]>(`/api/candidates?session_id=${sessionId}`),
+  createCandidate: (body: { session_id: number; name: string; project_name: string }) =>
+    request<Candidate>("/api/candidates", json(body)),
+  updateCandidateStatus: (id: number, status: CandidateStatus) =>
+    request<Candidate>(`/api/candidates/${id}/status`, {
+      method: "PATCH",
+      body: JSON.stringify({ status }),
+    }),
+  getResults: (sessionId: number) => request<SessionResults>(`/api/evaluations/results/${sessionId}`),
+  getTranscription: (candidateId: number) =>
+    request<Transcription>(`/api/transcriptions/${candidateId}`),
+  analyzeCandidate: (candidateId: number) =>
+    request<Transcription>(`/api/transcriptions/${candidateId}/analyze`, { method: "POST" }),
+};
