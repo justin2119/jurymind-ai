@@ -12,11 +12,11 @@ export default function TranscriptionStream({ text }: TranscriptionStreamProps) 
   }, [text]);
 
   if (!text.trim()) {
-    return <p className="text-sm text-slate-500 dark:text-slate-400">Waiting for the pitch to start...</p>;
+    return <p className="text-sm text-slate-400">Waiting for the pitch to start...</p>;
   }
 
   return (
-    <div className="max-h-64 overflow-y-auto rounded-xl bg-slate-50 p-4 text-sm leading-relaxed dark:bg-slate-950">
+    <div className="max-h-64 overflow-y-auto rounded-xl border border-line bg-bg-deep p-4 text-sm leading-relaxed text-slate-300">
       <p className="whitespace-pre-wrap">{text}</p>
       <div ref={endRef} />
     </div>

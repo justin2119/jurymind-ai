@@ -138,14 +138,14 @@ export default function LiveDashboard({ session, candidates, onCandidatesChanged
   };
 
   const socketLabel = socketStatus === "open" ? "Live" : socketStatus === "connecting" ? "Connecting" : "Offline";
-  const socketColor = socketStatus === "open" ? "bg-emerald-500" : socketStatus === "connecting" ? "bg-amber-500" : "bg-rose-500";
+  const socketColor = socketStatus === "open" ? "bg-success" : socketStatus === "connecting" ? "bg-amber" : "bg-coral";
   const linkClass =
-    "rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800";
+    "rounded-lg border border-line bg-surface-raised px-3 py-1.5 text-sm font-medium text-slate-200 hover:border-line-strong";
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
+        <div className="flex items-center gap-2 text-sm text-slate-400">
           <span className={`h-2.5 w-2.5 rounded-full ${socketColor}`} />
           {socketLabel}
         </div>
@@ -159,7 +159,7 @@ export default function LiveDashboard({ session, candidates, onCandidatesChanged
         </div>
       </div>
 
-      {actionError && <p className="text-sm text-rose-500">{actionError}</p>}
+      {actionError && <p className="text-sm text-coral">{actionError}</p>}
 
       <div className="grid gap-4 xl:grid-cols-3">
         <div className="space-y-4 xl:col-span-2">
@@ -168,8 +168,8 @@ export default function LiveDashboard({ session, candidates, onCandidatesChanged
               <div className="grid gap-6 md:grid-cols-[220px_1fr]">
                 <div className="space-y-4">
                   <div>
-                    <p className="text-2xl font-semibold">{activeCandidate.name}</p>
-                    <p className="text-sm text-slate-500 dark:text-slate-400">{activeCandidate.project_name}</p>
+                    <p className="text-2xl font-semibold text-white">{activeCandidate.name}</p>
+                    <p className="text-sm text-slate-400">{activeCandidate.project_name}</p>
                   </div>
                   <PitchTimer
                     candidateId={activeCandidate.id}
@@ -179,12 +179,12 @@ export default function LiveDashboard({ session, candidates, onCandidatesChanged
                   />
                 </div>
                 <div className="space-y-2">
-                  <h3 className="text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">Live transcript</h3>
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">Live transcript</h3>
                   <TranscriptionStream text={activeTranscript} />
                 </div>
               </div>
             ) : (
-              <p className="text-sm text-slate-500 dark:text-slate-400">No candidate is pitching. Pick one from the queue.</p>
+              <p className="text-sm text-slate-400">No candidate is pitching. Pick one from the queue.</p>
             )}
           </Card>
 
@@ -205,23 +205,25 @@ export default function LiveDashboard({ session, candidates, onCandidatesChanged
 
           <Card title="Pitch queue">
             <ul className="space-y-2">
-              {candidates.length === 0 && <li className="text-sm text-slate-500">Add candidates in setup</li>}
+              {candidates.length === 0 && <li className="text-sm text-slate-400">Add candidates in setup</li>}
               {candidates.map((candidate) => (
                 <li
                   key={candidate.id}
-                  className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 p-3 dark:border-slate-800"
+                  className="flex items-center justify-between gap-2 rounded-xl border border-line bg-bg-deep p-3"
                 >
                   <div>
-                    <p className="text-sm font-medium">
+                    <p className="text-sm font-medium text-white">
                       {candidate.pitch_order}. {candidate.name}
                     </p>
-                    <p className="text-xs text-slate-500">{candidate.status}</p>
+                    <p className={`text-xs ${candidate.status === "evaluated" ? "text-success" : candidate.status === "pitching" ? "text-amber" : "text-slate-400"}`}>
+                      {candidate.status}
+                    </p>
                   </div>
                   {candidate.status !== "evaluated" && candidate.status !== "pitching" && (
                     <button
                       type="button"
                       onClick={() => void setStatus(candidate, "pitching")}
-                      className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-500"
+                      className="rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-bg-deep hover:bg-accent/90"
                     >
                       Start pitch
                     </button>
@@ -230,7 +232,7 @@ export default function LiveDashboard({ session, candidates, onCandidatesChanged
                     <button
                       type="button"
                       onClick={() => void setStatus(candidate, "pending")}
-                      className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium dark:border-slate-700"
+                      className="rounded-lg border border-coral px-3 py-1.5 text-xs font-semibold text-coral hover:bg-coral/10"
                     >
                       Stop
                     </button>

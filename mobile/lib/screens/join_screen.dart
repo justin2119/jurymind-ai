@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/constants.dart';
 import '../core/network.dart';
+import '../core/theme.dart';
 import '../providers/session_provider.dart';
 
 class JoinScreen extends ConsumerStatefulWidget {
@@ -62,6 +63,16 @@ class _JoinScreenState extends ConsumerState<JoinScreen> {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        Container(
+                          width: 56,
+                          height: 56,
+                          decoration: BoxDecoration(
+                            color: AppTheme.primary.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: const Icon(Icons.gavel, color: AppTheme.primary, size: 28),
+                        ),
+                        const SizedBox(height: 16),
                         Text('Join a session', style: theme.textTheme.headlineSmall),
                         const SizedBox(height: 8),
                         Text(
@@ -100,7 +111,7 @@ class _JoinScreenState extends ConsumerState<JoinScreen> {
                               ? const SizedBox(
                                   width: 20,
                                   height: 20,
-                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                  child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.background),
                                 )
                               : const Text('Join'),
                         ),

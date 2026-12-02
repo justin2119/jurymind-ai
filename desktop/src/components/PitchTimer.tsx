@@ -66,12 +66,11 @@ export default function PitchTimer({ candidateId, timer, receivedAt, send }: Pit
   const pause = (): void => send("TIMER_PAUSE");
   const reset = (): void => send("TIMER_RESET");
 
+  const displayColor = overtime ? "text-coral" : running ? "text-amber" : "text-white";
+
   return (
     <div className="flex flex-col items-center gap-4">
-      <div
-        className={`font-mono text-6xl font-semibold tabular-nums ${overtime ? "text-rose-500" : "text-slate-900 dark:text-slate-100"}`}
-        aria-live="polite"
-      >
+      <div className={`font-mono text-6xl font-semibold tabular-nums ${displayColor}`} aria-live="polite">
         {format(remaining)}
       </div>
       <div className="flex gap-2">
@@ -79,25 +78,27 @@ export default function PitchTimer({ candidateId, timer, receivedAt, send }: Pit
           type="button"
           onClick={running ? pause : start}
           disabled={remaining === 0 && !running}
-          className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
+          className={`rounded-xl px-4 py-2 text-sm font-semibold disabled:opacity-50 ${
+            running ? "bg-coral text-white hover:bg-coral/90" : "bg-accent text-bg-deep hover:bg-accent/90"
+          }`}
         >
           {running ? "Pause" : "Start"}
         </button>
         <button
           type="button"
           onClick={reset}
-          className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
+          className="rounded-xl border border-line bg-surface-raised px-4 py-2 text-sm font-medium text-slate-200 hover:border-line-strong"
         >
           Reset
         </button>
       </div>
-      <label className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+      <label className="flex items-center gap-2 text-xs text-slate-400">
         Duration
         <select
           value={duration / 60}
           disabled={running}
           onChange={(event) => setDuration(Number(event.target.value) * 60)}
-          className="rounded-lg border border-slate-300 bg-transparent px-2 py-1 disabled:opacity-50 dark:border-slate-700"
+          className="rounded-lg border border-line bg-bg-deep px-2 py-1 text-slate-200 disabled:opacity-50"
         >
           {DURATION_OPTIONS_MINUTES.map((minutes) => (
             <option key={minutes} value={minutes}>

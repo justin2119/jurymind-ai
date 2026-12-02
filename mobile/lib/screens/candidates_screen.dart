@@ -87,14 +87,24 @@ class _CandidateTile extends StatelessWidget {
         onTap: onTap,
         leading: CircleAvatar(
           backgroundColor: color.withValues(alpha: 0.15),
-          child: Text('${candidate.pitchOrder}', style: TextStyle(color: color)),
+          child: Text(
+            '${candidate.pitchOrder}',
+            style: TextStyle(color: color, fontWeight: FontWeight.w700),
+          ),
         ),
         title: Text(candidate.name, style: theme.textTheme.titleMedium),
-        subtitle: Text(candidate.projectName),
-        trailing: Chip(
-          label: Text(label),
-          side: BorderSide(color: color),
-          labelStyle: TextStyle(color: color),
+        subtitle: Text(candidate.projectName, style: theme.textTheme.bodySmall),
+        trailing: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: color.withValues(alpha: 0.6)),
+          ),
+          child: Text(
+            label,
+            style: theme.textTheme.labelMedium?.copyWith(color: color, letterSpacing: 0.2),
+          ),
         ),
       ),
     );

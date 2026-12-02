@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/constants.dart';
 import '../core/network.dart';
+import '../core/theme.dart';
 import '../models/criteria.dart';
 import '../models/evaluation.dart';
 import '../providers/scoring_provider.dart';
@@ -127,16 +128,40 @@ class _EvaluationScreenState extends ConsumerState<EvaluationScreen> {
         error: (error, _) => Center(child: Text('Could not load criteria: $error')),
         data: (criteria) {
           final percentage = draft.weightedPercentage(criteria);
+          final fraction = (percentage / 100).clamp(0.0, 1.0).toDouble();
+          final scoreColor = percentage >= 75
+              ? AppTheme.success
+              : percentage >= 40
+                  ? AppTheme.primary
+                  : AppTheme.coral;
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
               Card(
                 child: Padding(
                   padding: const EdgeInsets.all(16),
-                  child: Row(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(child: Text('Weighted total', style: theme.textTheme.titleMedium)),
-                      Text('${percentage.toStringAsFixed(1)}%', style: theme.textTheme.headlineSmall),
+                      Row(
+                        children: [
+                          Expanded(child: Text('Weighted total', style: theme.textTheme.titleMedium)),
+                          Text(
+                            '${percentage.toStringAsFixed(1)}%',
+                            style: theme.textTheme.headlineSmall?.copyWith(color: scoreColor),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(999),
+                        child: LinearProgressIndicator(
+                          value: fraction,
+                          minHeight: 8,
+                          color: scoreColor,
+                          backgroundColor: AppTheme.surfaceRaised,
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -172,7 +197,7 @@ class _EvaluationScreenState extends ConsumerState<EvaluationScreen> {
                     ? const SizedBox(
                         width: 20,
                         height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
+                        child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.background),
                       )
                     : Text(_existingId == null ? 'Submit evaluation' : 'Save changes'),
               ),
@@ -206,7 +231,7 @@ class _CriterionCard extends StatelessWidget {
                 Expanded(child: Text(criterion.name, style: theme.textTheme.titleMedium)),
                 Text(
                   '${value.toStringAsFixed(value % 1 == 0 ? 0 : 1)} / ${criterion.maxPoints}',
-                  style: theme.textTheme.titleMedium,
+                  style: theme.textTheme.titleMedium?.copyWith(color: AppTheme.primary),
                 ),
               ],
             ),
