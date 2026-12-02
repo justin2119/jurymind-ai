@@ -13,16 +13,16 @@ function format(totalSeconds: number): string {
 
 interface PitchTimerProps {
   candidateId: number;
-  /** Latest server snapshot, or null before any timer event. */
+  /** Dernier instantané serveur, ou null avant tout événement de minuteur. */
   timer: TimerSnapshot | null;
-  /** Local time the snapshot arrived, used to count down smoothly while running. */
+  /** Heure locale de réception de l'instantané, utilisée pour un décompte fluide pendant l'exécution. */
   receivedAt: number | null;
   send: (type: WsEventType, payload?: Record<string, unknown>) => void;
 }
 
 /**
- * Controlled pitch timer. Buttons send TIMER_* events, and the server snapshot drives the display,
- * so every connected desktop and mobile client shows the same countdown.
+ * Chronomètre de présentation contrôlé. Les boutons envoient des événements TIMER_*, et l'instantané du serveur
+ * pilote l'affichage, de sorte que chaque client desktop et mobile connecté affiche le même décompte.
  */
 export default function PitchTimer({ candidateId, timer, receivedAt, send }: PitchTimerProps) {
   const [duration, setDuration] = useState<number>(DEFAULT_SECONDS);
@@ -48,7 +48,8 @@ export default function PitchTimer({ candidateId, timer, receivedAt, send }: Pit
 
   useEffect(() => {
     if (!running) return;
-    // Redraw each half second for a smooth countdown, and send a heartbeat tick so late joiners stay current.
+    // Redessine toutes les demi-secondes pour un décompte fluide, et envoie un battement de signal
+    // pour que les participants tardifs restent à jour.
     const redraw = window.setInterval(() => setTick((value) => value + 1), 500);
     const heartbeat = window.setInterval(() => send("TIMER_TICK"), HEARTBEAT_MS);
     return () => {
@@ -58,7 +59,7 @@ export default function PitchTimer({ candidateId, timer, receivedAt, send }: Pit
   }, [running, send]);
 
   useEffect(() => {
-    // The server does not stop the clock at zero, so the president's client pauses it.
+    // Le serveur n'arrête pas l'horloge à zéro : le client du président la met en pause.
     if (running && remaining === 0) send("TIMER_PAUSE");
   }, [running, remaining, send]);
 
@@ -82,18 +83,18 @@ export default function PitchTimer({ candidateId, timer, receivedAt, send }: Pit
             running ? "bg-coral text-white hover:bg-coral/90" : "bg-accent text-bg-deep hover:bg-accent/90"
           }`}
         >
-          {running ? "Pause" : "Start"}
+          {running ? "Pause" : "Démarrer"}
         </button>
         <button
           type="button"
           onClick={reset}
           className="rounded-xl border border-line bg-surface-raised px-4 py-2 text-sm font-medium text-slate-200 hover:border-line-strong"
         >
-          Reset
+          Réinitialiser
         </button>
       </div>
       <label className="flex items-center gap-2 text-xs text-slate-400">
-        Duration
+        Durée
         <select
           value={duration / 60}
           disabled={running}
