@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../core/theme.dart';
 import '../models/candidate.dart';
 import '../models/timer.dart';
 import '../providers/session_provider.dart';
@@ -92,10 +93,13 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           children: [
             Row(
               children: [
-                Icon(
-                  live.connected ? Icons.wifi : Icons.wifi_off,
-                  size: 18,
-                  color: live.connected ? Colors.green : theme.colorScheme.error,
+                Container(
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: live.connected ? AppTheme.success : AppTheme.coral,
+                  ),
                 ),
                 const SizedBox(width: 8),
                 Text(
@@ -116,30 +120,44 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                     : Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Now pitching', style: theme.textTheme.labelMedium),
-                          const SizedBox(height: 4),
+                          Text('NOW PITCHING', style: theme.textTheme.labelMedium),
+                          const SizedBox(height: 6),
                           Text(active.name, style: theme.textTheme.headlineSmall),
                           Text(active.projectName, style: theme.textTheme.bodyLarge),
-                          const SizedBox(height: 16),
+                          const SizedBox(height: 20),
                           Row(
                             children: [
-                              Icon(Icons.timer_outlined, color: theme.colorScheme.primary),
+                              Icon(
+                                Icons.timer_outlined,
+                                color: timerRunning ? AppTheme.amber : AppTheme.primary,
+                              ),
                               const SizedBox(width: 8),
                               Text(
                                 remaining == null ? '--:--' : _format(remaining),
                                 style: theme.textTheme.displaySmall?.copyWith(
                                   fontFeatures: const [FontFeature.tabularFigures()],
+                                  color: timerRunning ? AppTheme.amber : theme.textTheme.displaySmall?.color,
                                 ),
                               ),
                               const SizedBox(width: 12),
                               if (remaining != null)
-                                Text(
-                                  timerRunning ? 'Running' : 'Paused',
-                                  style: theme.textTheme.labelLarge,
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: (timerRunning ? AppTheme.amber : AppTheme.textSecondary)
+                                        .withValues(alpha: 0.15),
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Text(
+                                    timerRunning ? 'Running' : 'Paused',
+                                    style: theme.textTheme.labelLarge?.copyWith(
+                                      color: timerRunning ? AppTheme.amber : AppTheme.textSecondary,
+                                    ),
+                                  ),
                                 ),
                             ],
                           ),
-                          const SizedBox(height: 12),
+                          const SizedBox(height: 16),
                           FilledButton.tonal(
                             onPressed: () => context.push('/evaluate/${active!.id}'),
                             child: const Text('Score this pitch'),
@@ -200,19 +218,20 @@ class _InsightsView extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(summary, style: theme.textTheme.bodyMedium),
-        _Bullets(title: 'Strengths', items: strengths),
-        _Bullets(title: 'Weaknesses', items: weaknesses),
-        _Bullets(title: 'Suggested questions', items: questions),
+        _Bullets(title: 'Strengths', items: strengths, color: AppTheme.success),
+        _Bullets(title: 'Weaknesses', items: weaknesses, color: AppTheme.coral),
+        _Bullets(title: 'Suggested questions', items: questions, color: AppTheme.primary),
       ],
     );
   }
 }
 
 class _Bullets extends StatelessWidget {
-  const _Bullets({required this.title, required this.items});
+  const _Bullets({required this.title, required this.items, required this.color});
 
   final String title;
   final List<String> items;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
@@ -223,7 +242,7 @@ class _Bullets extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: theme.textTheme.labelLarge),
+          Text(title, style: theme.textTheme.labelLarge?.copyWith(color: color)),
           for (final item in items) Text('- $item', style: theme.textTheme.bodyMedium),
         ],
       ),

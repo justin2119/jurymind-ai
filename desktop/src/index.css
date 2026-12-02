@@ -2,6 +2,23 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+@theme {
+  --color-bg-deep: #0b1120;
+  --color-bg-base: #0f172a;
+  --color-surface: #1e293b;
+  --color-surface-raised: #334155;
+  --color-line: #334155;
+  --color-line-strong: #475569;
+  --color-accent: #06b6d4;
+  --color-accent-teal: #14b8a6;
+  --color-success: #22c55e;
+  --color-lime: #84cc16;
+  --color-amber: #f59e0b;
+  --color-coral: #f43f5e;
+}
+
 body {
   font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background-color: #0b1120;
+  color: #cbd5e1;
 }

@@ -19,7 +19,8 @@ class JuryMindApp extends ConsumerWidget {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
-      themeMode: ThemeMode.system,
+      // Dark navy is the default look; the system setting can still switch to light.
+      themeMode: ThemeMode.dark,
       routerConfig: router,
     );
   }

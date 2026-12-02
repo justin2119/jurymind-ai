@@ -5,11 +5,9 @@ import LiveDashboard from "./components/LiveDashboard";
 import { api, ApiError } from "./lib/api";
 import type { Candidate, Criteria, Session } from "./lib/types";
 
-type Theme = "light" | "dark";
 type View = "setup" | "live";
 
 export default function App() {
-  const [theme, setTheme] = useState<Theme>("dark");
   const [sessions, setSessions] = useState<Session[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [criteria, setCriteria] = useState<Criteria[]>([]);
@@ -46,8 +44,9 @@ export default function App() {
   }, [loadSessions]);
 
   useEffect(() => {
-    document.documentElement.classList.toggle("dark", theme === "dark");
-  }, [theme]);
+    // Dark navy theme is the default and only palette.
+    document.documentElement.classList.add("dark");
+  }, []);
 
   useEffect(() => {
     if (selectedId !== null) void loadSelection(selectedId);
@@ -77,25 +76,21 @@ export default function App() {
   };
 
   const toggleButtonClass = (active: boolean): string =>
-    `rounded-lg px-3 py-1.5 ${active ? "bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900" : ""}`;
+    `rounded-lg px-3 py-1.5 text-sm font-medium transition ${
+      active ? "bg-accent text-bg-deep" : "text-slate-400 hover:text-white"
+    }`;
 
   return (
-    <div className="flex min-h-screen">
-      <aside className="flex w-72 shrink-0 flex-col gap-4 border-r border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex items-center justify-between">
-          <h1 className="text-lg font-bold">JuryMind AI</h1>
-          <button
-            type="button"
-            onClick={() => setTheme((value) => (value === "dark" ? "light" : "dark"))}
-            className="rounded-lg border border-slate-300 px-2 py-1 text-xs dark:border-slate-700"
-          >
-            {theme === "dark" ? "Light" : "Dark"}
-          </button>
+    <div className="flex min-h-screen bg-bg-deep text-slate-300">
+      <aside className="flex w-72 shrink-0 flex-col gap-4 border-r border-line bg-bg-base p-4">
+        <div className="flex items-center gap-2 px-1">
+          <span className="h-2.5 w-2.5 rounded-full bg-accent" />
+          <h1 className="text-lg font-bold text-white">JuryMind AI</h1>
         </div>
 
         <Card title="New session" className="p-4">
           <input
-            className="mb-2 w-full rounded-lg border border-slate-300 bg-transparent px-3 py-2 text-sm dark:border-slate-700"
+            className="mb-2 w-full rounded-lg border border-line bg-bg-deep px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-accent focus:outline-none"
             placeholder="Competition title"
             value={newTitle}
             onChange={(event) => setNewTitle(event.target.value)}
@@ -104,7 +99,7 @@ export default function App() {
             type="button"
             onClick={() => void createSession()}
             disabled={newTitle.trim().length === 0}
-            className="w-full rounded-xl bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
+            className="w-full rounded-xl bg-accent px-3 py-2 text-sm font-semibold text-bg-deep hover:bg-accent/90 disabled:opacity-50"
           >
             Create session
           </button>
@@ -119,14 +114,14 @@ export default function App() {
                 setSelectedId(item.id);
                 setView("setup");
               }}
-              className={`w-full rounded-2xl border p-3 text-left text-sm ${
+              className={`w-full rounded-2xl border p-3 text-left text-sm transition ${
                 item.id === selectedId
-                  ? "border-indigo-500 bg-indigo-50 dark:bg-indigo-950"
-                  : "border-slate-200 dark:border-slate-800"
+                  ? "border-accent bg-accent/10"
+                  : "border-line bg-surface hover:border-line-strong"
               }`}
             >
-              <p className="font-medium">{item.title}</p>
-              <p className="text-xs text-slate-500">
+              <p className="font-medium text-white">{item.title}</p>
+              <p className="text-xs text-slate-400">
                 {item.status} / code {item.access_code}
               </p>
             </button>
@@ -135,17 +130,17 @@ export default function App() {
       </aside>
 
       <main className="flex-1 p-6">
-        {error && <p className="mb-4 text-sm text-rose-500">{error}</p>}
+        {error && <p className="mb-4 text-sm text-coral">{error}</p>}
         {selected === null ? (
-          <p className="text-slate-500">Create or select a competition session to begin.</p>
+          <p className="text-slate-400">Create or select a competition session to begin.</p>
         ) : (
           <div className="space-y-6">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
-                <h2 className="text-2xl font-bold">{selected.title}</h2>
-                <p className="text-sm text-slate-500">Status: {selected.status}</p>
+                <h2 className="text-2xl font-bold text-white">{selected.title}</h2>
+                <p className="text-sm text-slate-400">Status: {selected.status}</p>
               </div>
-              <div className="flex rounded-xl border border-slate-300 p-1 text-sm dark:border-slate-700">
+              <div className="flex rounded-xl border border-line bg-surface p-1">
                 <button type="button" onClick={() => setView("setup")} className={toggleButtonClass(view === "setup")}>
                   Setup
                 </button>

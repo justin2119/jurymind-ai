@@ -55,18 +55,20 @@ export default function SessionSetup({ session, criteria, candidates, onChanged 
   };
 
   const inputClass =
-    "w-full rounded-lg border border-slate-300 bg-transparent px-3 py-2 text-sm dark:border-slate-700";
+    "w-full rounded-lg border border-line bg-bg-deep px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-accent focus:outline-none";
+  const secondaryButton =
+    "rounded-lg border border-line bg-surface-raised px-3 py-2 text-sm font-medium text-slate-200 hover:border-line-strong";
 
   return (
     <div className="grid gap-4 lg:grid-cols-3">
       <Card title="Access code">
-        <p className="font-mono text-4xl font-bold tracking-widest">{session.access_code}</p>
-        <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Share this code with jury members to join.</p>
+        <p className="font-mono text-4xl font-bold tracking-widest text-accent">{session.access_code}</p>
+        <p className="mt-2 text-xs text-slate-400">Share this code with jury members to join.</p>
         {session.status === "draft" && (
           <button
             type="button"
             onClick={() => void run(() => api.activateSession(session.id))}
-            className="mt-4 w-full rounded-xl bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-500"
+            className="mt-4 w-full rounded-xl bg-success px-4 py-2 text-sm font-semibold text-bg-deep hover:bg-success/90"
           >
             Activate session
           </button>
@@ -75,11 +77,11 @@ export default function SessionSetup({ session, criteria, candidates, onChanged 
 
       <Card title="Criteria">
         <ul className="mb-3 space-y-1 text-sm">
-          {criteria.length === 0 && <li className="text-slate-500">No criteria yet</li>}
+          {criteria.length === 0 && <li className="text-slate-400">No criteria yet</li>}
           {criteria.map((item) => (
             <li key={item.id} className="flex justify-between">
-              <span>{item.name}</span>
-              <span className="text-slate-500">
+              <span className="text-white">{item.name}</span>
+              <span className="text-slate-400">
                 max {item.max_points} / weight {item.weight}
               </span>
             </li>
@@ -110,18 +112,18 @@ export default function SessionSetup({ session, criteria, candidates, onChanged 
             onChange={(event) => setWeight(Number(event.target.value))}
             aria-label="Weight"
           />
-          <button type="submit" className="rounded-lg bg-slate-900 px-3 py-2 text-sm text-white dark:bg-slate-100 dark:text-slate-900">
+          <button type="submit" className={secondaryButton}>
             Add
           </button>
         </form>
       </Card>
 
       <Card title="Candidates">
-        <ol className="mb-3 list-decimal space-y-1 pl-5 text-sm">
-          {candidates.length === 0 && <li className="list-none text-slate-500">No candidates yet</li>}
+        <ol className="mb-3 list-decimal space-y-1 pl-5 text-sm text-white">
+          {candidates.length === 0 && <li className="list-none text-slate-400">No candidates yet</li>}
           {candidates.map((item) => (
             <li key={item.id}>
-              {item.name} <span className="text-slate-500">({item.project_name})</span>
+              {item.name} <span className="text-slate-400">({item.project_name})</span>
             </li>
           ))}
         </ol>
@@ -140,13 +142,13 @@ export default function SessionSetup({ session, criteria, candidates, onChanged 
             onChange={(event) => setProjectName(event.target.value)}
             required
           />
-          <button type="submit" className="col-span-2 rounded-lg bg-slate-900 px-3 py-2 text-sm text-white dark:bg-slate-100 dark:text-slate-900">
+          <button type="submit" className={`col-span-2 ${secondaryButton}`}>
             Add candidate
           </button>
         </form>
       </Card>
 
-      {error && <p className="text-sm text-rose-500 lg:col-span-3">{error}</p>}
+      {error && <p className="text-sm text-coral lg:col-span-3">{error}</p>}
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import type { CandidateResult } from "../lib/types";
+import RadialScore from "./RadialScore";
 
 interface ScoreGridProps {
   results: CandidateResult[];
@@ -6,13 +7,13 @@ interface ScoreGridProps {
 
 export default function ScoreGrid({ results }: ScoreGridProps) {
   if (results.length === 0) {
-    return <p className="text-sm text-slate-500 dark:text-slate-400">No candidates yet.</p>;
+    return <p className="text-sm text-slate-400">No candidates yet.</p>;
   }
 
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-left text-sm">
-        <thead className="text-xs uppercase text-slate-500 dark:text-slate-400">
+        <thead className="text-xs uppercase tracking-wider text-slate-400">
           <tr>
             <th className="py-2 pr-4">Candidate</th>
             <th className="py-2 pr-4">Project</th>
@@ -22,11 +23,16 @@ export default function ScoreGrid({ results }: ScoreGridProps) {
         </thead>
         <tbody>
           {results.map((row) => (
-            <tr key={row.candidate_id} className="border-t border-slate-200 dark:border-slate-800">
-              <td className="py-3 pr-4 font-medium">{row.candidate_name}</td>
-              <td className="py-3 pr-4 text-slate-500 dark:text-slate-400">{row.project_name}</td>
+            <tr key={row.candidate_id} className="border-t border-line">
+              <td className="py-3 pr-4 font-medium text-white">{row.candidate_name}</td>
+              <td className="py-3 pr-4 text-slate-400">{row.project_name}</td>
               <td className="py-3 pr-4 text-right tabular-nums">{row.jury_count}</td>
-              <td className="py-3 text-right font-semibold tabular-nums">{row.weighted_score.toFixed(1)}%</td>
+              <td className="py-3">
+                <div className="flex items-center justify-end gap-3">
+                  <span className="font-semibold tabular-nums text-white">{row.weighted_score.toFixed(1)}%</span>
+                  <RadialScore value={row.weighted_score} size={44} />
+                </div>
+              </td>
             </tr>
           ))}
         </tbody>
