@@ -22,8 +22,8 @@ class Settings(BaseSettings):
     secret_key: str = "change_this_secret_key_in_production"
     cors_origins: str = "*"
     llm_api_key: str | None = None
-    llm_base_url: str = "https://api.openai.com/v1"
-    llm_model: str = "gpt-4o-mini"
+    llm_base_url: str = "https://api.rodiumai.io/v1"
+    llm_model: str = "openai/gpt-4o"
     llm_timeout_seconds: float = 30.0
 
     @property
