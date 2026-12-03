@@ -15,11 +15,11 @@ class ApiException implements Exception {
 
 /// Enveloppe légère autour de Dio qui convertit les erreurs de transport et HTTP en ApiException.
 class ApiClient {
-  ApiClient({Dio? dio})
+  ApiClient({Dio? dio, String? baseUrl})
       : _dio = dio ??
             Dio(
               BaseOptions(
-                baseUrl: ApiConstants.baseUrl,
+                baseUrl: baseUrl ?? ApiConstants.baseUrl,
                 connectTimeout: ApiConstants.connectTimeout,
                 receiveTimeout: ApiConstants.receiveTimeout,
                 headers: {'Content-Type': 'application/json'},
