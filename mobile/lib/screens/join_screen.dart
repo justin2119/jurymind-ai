@@ -3,8 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/constants.dart';
 import '../core/network.dart';
+import '../core/server_config.dart';
 import '../core/theme.dart';
 import '../providers/session_provider.dart';
+import 'server_settings_dialog.dart';
 
 class JoinScreen extends ConsumerStatefulWidget {
   const JoinScreen({super.key});
@@ -47,6 +49,7 @@ class _JoinScreenState extends ConsumerState<JoinScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final serverUrl = ref.watch(serverUrlProvider);
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -114,6 +117,15 @@ class _JoinScreenState extends ConsumerState<JoinScreen> {
                                   child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.background),
                                 )
                               : const Text('Rejoindre'),
+                        ),
+                        const SizedBox(height: 8),
+                        TextButton.icon(
+                          onPressed: () => showServerSettingsDialog(context),
+                          icon: const Icon(Icons.dns_outlined, size: 18),
+                          label: Text(
+                            'Adresse du serveur : $serverUrl',
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                       ],
                     ),

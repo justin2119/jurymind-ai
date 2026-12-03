@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/constants.dart';
+import '../core/server_config.dart';
 import '../core/ws_client.dart';
 import '../models/timer.dart';
 import '../models/ws_message.dart';
@@ -43,10 +44,10 @@ class LiveState {
       );
 }
 
-/// Connects to /ws/session/{id} and reduces incoming events into LiveState.
+/// Connects to /ws/session/{id} on the configured server and reduces incoming events into LiveState.
 class LiveSessionNotifier extends StateNotifier<LiveState> {
-  LiveSessionNotifier(int sessionId) : super(const LiveState()) {
-    _socket = SessionSocket(url: ApiConstants.wsUrlForSession(sessionId));
+  LiveSessionNotifier(int sessionId, String baseUrl) : super(const LiveState()) {
+    _socket = SessionSocket(url: ApiConstants.wsUrlForSession(sessionId, baseUrl: baseUrl));
     _messageSub = _socket.messages.listen(_onMessage);
     _connectedSub = _socket.connected.listen((connected) {
       state = state.copyWith(connected: connected);
@@ -102,7 +103,10 @@ class LiveSessionNotifier extends StateNotifier<LiveState> {
   }
 }
 
-final liveSessionProvider =
-    StateNotifierProvider.family<LiveSessionNotifier, LiveState, int>(
-  (ref, sessionId) => LiveSessionNotifier(sessionId),
+/// Rebuilt when the server address changes, which closes the old socket and opens one to the new address.
+final liveSessionProvider = StateNotifierProvider.family<LiveSessionNotifier, LiveState, int>(
+  (ref, sessionId) {
+    final baseUrl = ref.watch(serverUrlProvider);
+    return LiveSessionNotifier(sessionId, baseUrl);
+  },
 );

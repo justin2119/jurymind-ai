@@ -141,6 +141,7 @@ jurymind-ai/
 │   │   ├── features/           # sessions, candidats, notation, file d'envoi
 │   │   └── main.dart
 │   ├── test/
+│   ├── setup_usb_reverse.ps1   # liaison USB (adb reverse) pour Windows
 │   └── pubspec.yaml
 ├── docs/                       # notes d'architecture et schémas
 ├── README.md
@@ -204,6 +205,45 @@ flutter run --dart-define=API_BASE_URL=http://192.168.1.20:8000
 
 Remplacez l'adresse d'exemple par l'adresse IP locale de la machine qui exécute le backend.
 
+#### Connecter le téléphone au serveur sans recompiler
+
+L'adresse du serveur peut être changée directement dans l'application, sans nouvelle compilation :
+
+1. Sur l'écran « Rejoindre la session », touchez la ligne « Adresse du serveur : ... ».
+2. Saisissez l'adresse du PC qui exécute le backend, par exemple `http://192.168.1.20:8000`.
+3. Touchez « Enregistrer ». L'adresse est conservée sur le téléphone et utilisée à la prochaine ouverture.
+4. Touchez « Par défaut » pour revenir à l'adresse de compilation.
+
+Trois modes de connexion sont possibles :
+
+| Mode | Adresse à saisir dans l'application | Quand l'utiliser |
+|---|---|---|
+| Wi-Fi (même réseau) | `http://<IP du PC>:8000` | Le PC et le téléphone sont sur le même réseau. Trouvez l'IP du PC avec `ipconfig` (carte Wi-Fi, « Adresse IPv4 »). |
+| USB (adb reverse) | `http://127.0.0.1:8000` | Le téléphone est branché au PC par câble USB. Aucune configuration réseau n'est nécessaire. |
+| Émulateur Android | `http://10.0.2.2:8000` | L'émulateur Android accède à la machine hôte par cette adresse. |
+
+#### Liaison USB en une commande (adb reverse)
+
+Le script `mobile/setup_usb_reverse.ps1` redirige le port 8000 du téléphone vers le PC par USB. Le téléphone doit avoir le débogage USB activé et la clé RSA du PC acceptée, et `adb` doit être dans le PATH (Android platform-tools).
+
+Depuis la racine du dépôt, dans PowerShell :
+
+```powershell
+powershell -ExecutionPolicy Bypass -File mobile\setup_usb_reverse.ps1
+```
+
+Pour un autre port : ajoutez `-Port 9000`. Puis, dans l'application, utilisez `http://127.0.0.1:8000`.
+
+La même liaison peut être créée à la main :
+
+```bash
+adb reverse tcp:8000 tcp:8000
+adb reverse --list    # vérifie la liaison active
+adb reverse --remove tcp:8000   # supprime la liaison
+```
+
+La liaison est perdue lorsque le téléphone est débranché ou que le serveur adb redémarre : relancez le script.
+
 ### 5. Base de données
 
 Pour le développement local, SQLite est créé automatiquement au premier lancement, à l'emplacement défini par `DATABASE_URL`. Pour activer la synchronisation dans le cloud, définissez `SUPABASE_URL` et `SUPABASE_SERVICE_KEY` dans l'environnement du backend, puis appliquez les migrations :
@@ -229,7 +269,7 @@ Principales variables d'environnement du backend (voir `backend/.env.example`) :
 | `SUMMARY_WINDOW_SECONDS` | Durée de la fenêtre glissante utilisée pour les synthèses |
 | `JWT_SECRET` | Secret de signature des jetons de session et d'appareil |
 
-L'application desktop lit `BACKEND_URL`. L'application mobile lit `API_BASE_URL` au moment de la compilation, via `--dart-define`.
+L'application desktop lit `BACKEND_URL`. L'application mobile lit `API_BASE_URL` au moment de la compilation, via `--dart-define` ; cette valeur sert de défaut et l'adresse peut ensuite être modifiée sur le téléphone (voir « Connecter le téléphone au serveur sans recompiler »).
 
 ## Synchronisation réseau local hors ligne
 

@@ -1,11 +1,16 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/network.dart';
+import '../core/server_config.dart';
 import '../models/candidate.dart';
 import '../models/criteria.dart';
 import '../models/session.dart';
 
-final apiClientProvider = Provider<ApiClient>((ref) => ApiClient());
+/// Rebuilt whenever the server address changes, so every request uses the new address.
+final apiClientProvider = Provider<ApiClient>((ref) {
+  final baseUrl = ref.watch(serverUrlProvider);
+  return ApiClient(baseUrl: baseUrl);
+});
 
 /// The jury member's current session context. Null means not joined yet.
 class JuryContext {
