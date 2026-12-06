@@ -3,9 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/constants.dart';
 import '../core/network.dart';
+import '../core/qr_payload.dart';
 import '../core/server_config.dart';
 import '../core/theme.dart';
 import '../providers/session_provider.dart';
+import 'qr_scan_screen.dart';
 import 'server_settings_dialog.dart';
 
 class JoinScreen extends ConsumerStatefulWidget {
@@ -27,6 +29,26 @@ class _JoinScreenState extends ConsumerState<JoinScreen> {
     _codeController.dispose();
     _nameController.dispose();
     super.dispose();
+  }
+
+  Future<void> _scanQrCode() async {
+    final payload = await Navigator.of(context).push<JoinPayload>(
+      MaterialPageRoute(builder: (_) => const QrScanScreen()),
+    );
+    if (payload == null || !mounted) return;
+    setState(() {
+      _error = null;
+      _codeController.text = payload.code;
+    });
+    if (payload.serverUrl != null) {
+      await ref.read(serverUrlProvider.notifier).save(payload.serverUrl!);
+    }
+    if (!mounted) return;
+    if (_nameController.text.trim().isEmpty) {
+      setState(() => _error = 'QR code lu. Saisissez votre nom pour rejoindre la session.');
+      return;
+    }
+    await _join();
   }
 
   Future<void> _join() async {
@@ -79,10 +101,16 @@ class _JoinScreenState extends ConsumerState<JoinScreen> {
                         Text('Rejoindre la session', style: theme.textTheme.headlineSmall),
                         const SizedBox(height: 8),
                         Text(
-                          "Saisissez le code d'accès affiché sur l'écran du président.",
+                          "Scannez le QR code affiché sur l'écran du président, ou saisissez le code d'accès.",
                           style: theme.textTheme.bodyMedium,
                         ),
-                        const SizedBox(height: 24),
+                        const SizedBox(height: 16),
+                        FilledButton.icon(
+                          onPressed: _loading ? null : () => void _scanQrCode(),
+                          icon: const Icon(Icons.qr_code_scanner),
+                          label: const Text('Scanner le QR code'),
+                        ),
+                        const SizedBox(height: 16),
                         TextFormField(
                           controller: _codeController,
                           textCapitalization: TextCapitalization.characters,
