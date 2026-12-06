@@ -5,6 +5,7 @@ import TranscriptionStream from "./TranscriptionStream";
 import AiInsights from "./AiInsights";
 import AudioCaptureControl from "./AudioCaptureControl";
 import ScoreGrid from "./ScoreGrid";
+import JuryScoringPanel from "./JuryScoringPanel";
 import { api, ApiError, exportUrl } from "../lib/api";
 import { useSessionSocket } from "../hooks/useSessionSocket";
 import type {
@@ -12,6 +13,7 @@ import type {
   Candidate,
   CandidateActivePayload,
   CandidateResult,
+  Criteria,
   Session,
   TimerSnapshot,
   TranscriptionChunkPayload,
@@ -182,6 +184,8 @@ export default function LiveDashboard({ session, candidates, onCandidatesChanged
   const [insights, setInsights] = useState<Record<number, AiInsightPayload>>({});
   const [savedAt, setSavedAt] = useState<Record<number, string>>({});
   const [results, setResults] = useState<CandidateResult[]>([]);
+  const [criteria, setCriteria] = useState<Criteria[]>([]);
+  const [criteriaError, setCriteriaError] = useState<string | null>(null);
   const [timer, setTimer] = useState<TimerState | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
@@ -199,6 +203,29 @@ export default function LiveDashboard({ session, candidates, onCandidatesChanged
   useEffect(() => {
     void refreshResults();
   }, [refreshResults]);
+
+  // Charge les critères de notation de la session.
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .listCriteria(session.id)
+      .then((data) => {
+        if (!cancelled) {
+          setCriteria(data);
+          setCriteriaError(null);
+        }
+      })
+      .catch((caught: unknown) => {
+        if (!cancelled) {
+          setCriteriaError(
+            caught instanceof ApiError ? `Critères indisponibles : ${caught.message}` : "Critères indisponibles",
+          );
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [session.id]);
 
   useEffect(() => {
     if (activeId === null) {
@@ -429,6 +456,18 @@ export default function LiveDashboard({ session, candidates, onCandidatesChanged
             ) : (
               <p className="text-sm text-slate-400">Aucun candidat ne présente. Choisissez-en un dans la file.</p>
             )}
+          </Card>
+
+          <Card title="Notation du jury">
+            <JuryScoringPanel
+              candidate={activeCandidate}
+              criteria={criteria}
+              criteriaError={criteriaError}
+              onSubmitted={async () => {
+                await refreshResults();
+                await onCandidatesChanged();
+              }}
+            />
           </Card>
 
           <Card title="Notes du jury">
