@@ -13,6 +13,28 @@ const SESSION_STATUS_LABELS: Record<string, string> = {
   closed: "Clôturée",
 };
 
+function TrashIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <path d="M3 6h18" />
+      <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+      <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+      <path d="M10 11v6" />
+      <path d="M14 11v6" />
+    </svg>
+  );
+}
+
 export default function App() {
   const [sessions, setSessions] = useState<Session[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -21,7 +43,7 @@ export default function App() {
   const [newTitle, setNewTitle] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [view, setView] = useState<View>("setup");
-  const [deleting, setDeleting] = useState(false);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
 
   const selected = sessions.find((item) => item.id === selectedId) ?? null;
 
@@ -88,18 +110,20 @@ export default function App() {
     );
     if (!confirmed) return;
     setError(null);
-    setDeleting(true);
+    setDeletingId(session.id);
     try {
       await api.deleteSession(session.id);
-      setSelectedId(null);
-      setCriteria([]);
-      setCandidates([]);
-      setView("setup");
+      if (selectedId === session.id) {
+        setSelectedId(null);
+        setCriteria([]);
+        setCandidates([]);
+        setView("setup");
+      }
       await loadSessions();
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : "Impossible de supprimer la session");
     } finally {
-      setDeleting(false);
+      setDeletingId(null);
     }
   };
 
@@ -133,26 +157,41 @@ export default function App() {
           </button>
         </Card>
 
-        <nav className="flex-1 space-y-2 overflow-y-auto">
+        <nav className="flex-1 space-y-2 overflow-y-auto" aria-label="Liste des sessions">
+          {sessions.length === 0 && <p className="px-1 text-sm text-slate-400">Aucune session pour l'instant</p>}
           {sessions.map((item) => (
-            <button
+            <div
               key={item.id}
-              type="button"
-              onClick={() => {
-                setSelectedId(item.id);
-                setView("setup");
-              }}
-              className={`w-full rounded-2xl border p-3 text-left text-sm transition ${
+              className={`flex items-stretch gap-2 rounded-2xl border p-2 transition ${
                 item.id === selectedId
                   ? "border-accent bg-accent/10"
                   : "border-line bg-surface hover:border-line-strong"
               }`}
             >
-              <p className="font-medium text-white">{item.title}</p>
-              <p className="text-xs text-slate-400">
-                {SESSION_STATUS_LABELS[item.status] ?? item.status} / code d'accès {item.access_code}
-              </p>
-            </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedId(item.id);
+                  setView("setup");
+                }}
+                className="min-w-0 flex-1 rounded-lg p-1 text-left text-sm"
+              >
+                <p className="truncate font-medium text-white">{item.title}</p>
+                <p className="text-xs text-slate-400">
+                  {SESSION_STATUS_LABELS[item.status] ?? item.status} / code d'accès {item.access_code}
+                </p>
+              </button>
+              <button
+                type="button"
+                onClick={() => void deleteSession(item)}
+                disabled={deletingId !== null}
+                title="Supprimer la session"
+                aria-label={`Supprimer la session ${item.title}`}
+                className="flex shrink-0 items-center justify-center rounded-lg border border-coral/60 bg-coral/10 px-2 text-coral hover:bg-coral hover:text-bg-deep disabled:opacity-50"
+              >
+                <TrashIcon className="h-4 w-4" />
+              </button>
+            </div>
           ))}
         </nav>
       </aside>
@@ -182,10 +221,11 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => void deleteSession(selected)}
-                  disabled={deleting}
-                  className="rounded-lg border border-coral px-3 py-1.5 text-sm font-semibold text-coral hover:bg-coral/10 disabled:opacity-50"
+                  disabled={deletingId !== null}
+                  className="flex items-center gap-2 rounded-lg border border-coral bg-coral/10 px-3 py-1.5 text-sm font-semibold text-coral hover:bg-coral hover:text-bg-deep disabled:opacity-50"
                 >
-                  {deleting ? "Suppression..." : "Supprimer la session"}
+                  <TrashIcon className="h-4 w-4" />
+                  {deletingId === selected.id ? "Suppression..." : "Supprimer la session"}
                 </button>
               </div>
             </div>
