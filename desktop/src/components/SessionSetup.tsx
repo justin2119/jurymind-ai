@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import Card from "./Card";
+import SessionQrCode from "./SessionQrCode";
 import { api, ApiError } from "../lib/api";
 import type { Candidate, Criteria, Session } from "../lib/types";
 
@@ -61,9 +62,12 @@ export default function SessionSetup({ session, criteria, candidates, onChanged 
 
   return (
     <div className="grid gap-4 lg:grid-cols-3">
-      <Card title="Code d'accès">
-        <p className="font-mono text-4xl font-bold tracking-widest text-accent">{session.access_code}</p>
-        <p className="mt-2 text-xs text-slate-400">Partagez ce code avec les membres du jury pour rejoindre la session.</p>
+      <Card title="Accès au jury">
+        <SessionQrCode session={session} />
+        <div className="mt-4 border-t border-line pt-4">
+          <p className="text-xs text-slate-400">Ou saisir le code d'accès manuellement :</p>
+          <p className="mt-1 font-mono text-3xl font-bold tracking-widest text-accent">{session.access_code}</p>
+        </div>
         {session.status === "draft" && (
           <button
             type="button"

@@ -35,8 +35,9 @@ final juryContextProvider = StateNotifierProvider<JuryContextNotifier, JuryConte
 );
 
 /// Resolves an access code with GET /api/sessions/join/{access_code}. Throws ApiException(404) when no session matches.
+/// Watches the API client so a server address change (for example from a scanned QR code) takes effect.
 final sessionLookupProvider = Provider<Future<CompetitionSession> Function(String code)>((ref) {
-  final api = ref.read(apiClientProvider);
+  final api = ref.watch(apiClientProvider);
   return (String code) => api.request<CompetitionSession>(
         'GET',
         '/api/sessions/join/${Uri.encodeComponent(code.trim().toUpperCase())}',
