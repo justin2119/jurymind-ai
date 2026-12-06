@@ -1,7 +1,19 @@
-import { app, BrowserWindow, shell } from "electron";
+import { app, BrowserWindow, ipcMain, shell } from "electron";
+import os from "node:os";
 import path from "node:path";
 
 const DEV_SERVER_URL = process.env.VITE_DEV_SERVER_URL;
+
+/** First non-internal IPv4 address, used so a phone on the same network can reach the backend. */
+function findLanIpv4(): string | null {
+  for (const infos of Object.values(os.networkInterfaces())) {
+    for (const info of infos ?? []) {
+      const family = String(info.family);
+      if ((family === "IPv4" || family === "4") && !info.internal) return info.address;
+    }
+  }
+  return null;
+}
 
 function createWindow(): void {
   const win = new BrowserWindow({
@@ -32,6 +44,7 @@ function createWindow(): void {
 }
 
 app.whenReady().then(() => {
+  ipcMain.handle("jurymind:lan-address", () => findLanIpv4());
   createWindow();
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
