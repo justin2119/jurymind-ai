@@ -96,7 +96,11 @@ async def submit_evaluation(db: AsyncSession, payload: EvaluationCreate) -> Eval
 
 
 async def get_session_results(db: AsyncSession, session_id: int) -> SessionResults:
-    """Aggregate jury evaluations per candidate into weighted scores."""
+    """Aggregate jury evaluations per candidate into weighted scores.
+
+    Deterministic ordering (Option B): weighted score DESC, then candidate name
+    case-insensitive ASC, then candidate id ASC.
+    """
     await session_service.get_session(db, session_id)
     criteria = {
         criterion.id: criterion
@@ -136,5 +140,7 @@ async def get_session_results(db: AsyncSession, session_id: int) -> SessionResul
             )
         )
 
-    results.sort(key=lambda item: item.weighted_score, reverse=True)
+    results.sort(
+        key=lambda item: (-item.weighted_score, item.candidate_name.casefold(), item.candidate_id)
+    )
     return SessionResults(session_id=session_id, results=results)
