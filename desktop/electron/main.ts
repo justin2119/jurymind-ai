@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, shell } from "electron";
+import { app, BrowserWindow, ipcMain, session, shell } from "electron";
 import os from "node:os";
 import path from "node:path";
 
@@ -44,6 +44,12 @@ function createWindow(): void {
 }
 
 app.whenReady().then(() => {
+  // Le renderer capte le micro (getUserMedia) pour la transcription live : seul l'accès média est accordé, sans vidéo.
+  session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback, details) => {
+    callback(permission === "media" && !(details.mediaTypes ?? []).includes("video"));
+  });
+  session.defaultSession.setPermissionCheckHandler((_webContents, permission) => permission === "media");
+
   ipcMain.handle("jurymind:lan-address", () => findLanIpv4());
   createWindow();
   app.on("activate", () => {

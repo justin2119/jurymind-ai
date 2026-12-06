@@ -32,21 +32,24 @@ export class ApiError extends Error {
   }
 }
 
+/** Builds an ApiError from a failed response, using the backend `detail` field when present. */
+async function toApiError(response: Response): Promise<ApiError> {
+  let detail = response.statusText;
+  try {
+    const body = (await response.json()) as { detail?: unknown };
+    if (typeof body.detail === "string") detail = body.detail;
+  } catch {
+    // keep statusText
+  }
+  return new ApiError(response.status, detail);
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${BASE_URL}${path}`, {
     ...init,
     headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
   });
-  if (!response.ok) {
-    let detail = response.statusText;
-    try {
-      const body = (await response.json()) as { detail?: unknown };
-      if (typeof body.detail === "string") detail = body.detail;
-    } catch {
-      // keep statusText
-    }
-    throw new ApiError(response.status, detail);
-  }
+  if (!response.ok) throw await toApiError(response);
   return (await response.json()) as T;
 }
 
@@ -75,4 +78,16 @@ export const api = {
     request<Transcription>(`/api/transcriptions/${candidateId}`),
   analyzeCandidate: (candidateId: number) =>
     request<Transcription>(`/api/transcriptions/${candidateId}/analyze`, { method: "POST" }),
+  /**
+   * Uploads one recorded audio segment as multipart/form-data for live transcription.
+   * No Content-Type is set: the browser adds the multipart boundary itself.
+   */
+  uploadAudioSegment: async (candidateId: number, blob: Blob, filename: string): Promise<Transcription> => {
+    const form = new FormData();
+    form.append("candidate_id", String(candidateId));
+    form.append("file", blob, filename);
+    const response = await fetch(`${BASE_URL}/api/transcriptions/audio`, { method: "POST", body: form });
+    if (!response.ok) throw await toApiError(response);
+    return (await response.json()) as Transcription;
+  },
 };

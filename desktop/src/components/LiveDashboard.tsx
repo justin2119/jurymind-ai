@@ -3,6 +3,7 @@ import Card from "./Card";
 import PitchTimer from "./PitchTimer";
 import TranscriptionStream from "./TranscriptionStream";
 import AiInsights from "./AiInsights";
+import AudioCaptureControl from "./AudioCaptureControl";
 import ScoreGrid from "./ScoreGrid";
 import { api, ApiError, exportUrl } from "../lib/api";
 import { useSessionSocket } from "../hooks/useSessionSocket";
@@ -183,6 +184,7 @@ export default function LiveDashboard({ session, candidates, onCandidatesChanged
                     receivedAt={timer?.receivedAt ?? null}
                     send={send}
                   />
+                  <AudioCaptureControl candidateId={activeCandidate.id} candidateName={activeCandidate.name} />
                 </div>
                 <div className="space-y-2">
                   <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">Transcription en direct</h3>
