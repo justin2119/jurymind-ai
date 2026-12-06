@@ -84,8 +84,9 @@ async def synthesize_pitch(
 ) -> PitchInsight:
     """Ask the configured OpenAI-compatible chat model for a structured pitch analysis."""
     settings = get_settings()
-    if not settings.llm_api_key:
-        raise LlmNotConfiguredError("LLM_API_KEY is not configured")
+    api_key = settings.resolved_api_key
+    if not api_key:
+        raise LlmNotConfiguredError("RODIUM_API_KEY is not configured")
 
     payload = {
         "model": settings.llm_model,
@@ -93,7 +94,7 @@ async def synthesize_pitch(
         "response_format": {"type": "json_object"},
         "temperature": 0.2,
     }
-    headers = {"Authorization": f"Bearer {settings.llm_api_key}"}
+    headers = {"Authorization": f"Bearer {api_key}"}
     url = f"{settings.llm_base_url.rstrip('/')}/chat/completions"
 
     try:
