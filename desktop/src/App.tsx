@@ -21,6 +21,7 @@ export default function App() {
   const [newTitle, setNewTitle] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [view, setView] = useState<View>("setup");
+  const [deleting, setDeleting] = useState(false);
 
   const selected = sessions.find((item) => item.id === selectedId) ?? null;
 
@@ -78,6 +79,27 @@ export default function App() {
       setView("setup");
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : "Impossible de créer la session");
+    }
+  };
+
+  const deleteSession = async (session: Session): Promise<void> => {
+    const confirmed = window.confirm(
+      `Supprimer la session « ${session.title} » ? Les critères, candidats, évaluations et transcriptions seront définitivement supprimés.`,
+    );
+    if (!confirmed) return;
+    setError(null);
+    setDeleting(true);
+    try {
+      await api.deleteSession(session.id);
+      setSelectedId(null);
+      setCriteria([]);
+      setCandidates([]);
+      setView("setup");
+      await loadSessions();
+    } catch (caught) {
+      setError(caught instanceof ApiError ? caught.message : "Impossible de supprimer la session");
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -148,12 +170,22 @@ export default function App() {
                   Statut : {SESSION_STATUS_LABELS[selected.status] ?? selected.status}
                 </p>
               </div>
-              <div className="flex rounded-xl border border-line bg-surface p-1">
-                <button type="button" onClick={() => setView("setup")} className={toggleButtonClass(view === "setup")}>
-                  Configuration
-                </button>
-                <button type="button" onClick={() => setView("live")} className={toggleButtonClass(view === "live")}>
-                  En direct
+              <div className="flex items-center gap-3">
+                <div className="flex rounded-xl border border-line bg-surface p-1">
+                  <button type="button" onClick={() => setView("setup")} className={toggleButtonClass(view === "setup")}>
+                    Configuration
+                  </button>
+                  <button type="button" onClick={() => setView("live")} className={toggleButtonClass(view === "live")}>
+                    En direct
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void deleteSession(selected)}
+                  disabled={deleting}
+                  className="rounded-lg border border-coral px-3 py-1.5 text-sm font-semibold text-coral hover:bg-coral/10 disabled:opacity-50"
+                >
+                  {deleting ? "Suppression..." : "Supprimer la session"}
                 </button>
               </div>
             </div>

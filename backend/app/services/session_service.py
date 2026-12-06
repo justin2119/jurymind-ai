@@ -73,6 +73,17 @@ async def get_session(db: AsyncSession, session_id: int) -> CompetitionSession:
     return session
 
 
+async def delete_session(db: AsyncSession, session_id: int) -> None:
+    """Delete a session and its criteria, candidates, evaluations and transcriptions.
+
+    Children are removed through the ORM cascade (delete-orphan), so this works on SQLite
+    even when foreign key enforcement is off.
+    """
+    session = await get_session(db, session_id)
+    await db.delete(session)
+    await db.commit()
+
+
 async def activate_session(db: AsyncSession, session_id: int) -> CompetitionSession:
     """Move a draft session to active. Completed sessions cannot be reactivated."""
     session = await get_session(db, session_id)

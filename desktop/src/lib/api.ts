@@ -58,6 +58,11 @@ const json = (body: unknown): RequestInit => ({ method: "POST", body: JSON.strin
 export const api = {
   listSessions: () => request<Session[]>("/api/sessions"),
   createSession: (title: string) => request<Session>("/api/sessions", json({ title })),
+  /** Deletes a session and all its data. The backend answers 204 with no body. */
+  deleteSession: async (id: number): Promise<void> => {
+    const response = await fetch(`${BASE_URL}/api/sessions/${id}`, { method: "DELETE" });
+    if (!response.ok) throw await toApiError(response);
+  },
   activateSession: (id: number) => request<Session>(`/api/sessions/${id}/activate`, { method: "POST" }),
   listCriteria: (sessionId: number) => request<Criteria[]>(`/api/sessions/${sessionId}/criteria`),
   addCriteria: (
