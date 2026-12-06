@@ -2,6 +2,8 @@ import type {
   Candidate,
   CandidateStatus,
   Criteria,
+  EvaluationCreate,
+  EvaluationResponse,
   Session,
   SessionResults,
   Transcription,
@@ -78,6 +80,9 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify({ status }),
     }),
+  /** Submits or replaces one jury member's scores and feedback for a candidate (POST /api/evaluations). */
+  submitEvaluation: (data: EvaluationCreate) =>
+    request<EvaluationResponse>("/api/evaluations", json(data)),
   getResults: (sessionId: number) => request<SessionResults>(`/api/evaluations/results/${sessionId}`),
   getTranscription: (candidateId: number) =>
     request<Transcription>(`/api/transcriptions/${candidateId}`),

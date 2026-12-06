@@ -42,6 +42,25 @@ export interface SessionResults {
   results: CandidateResult[];
 }
 
+/** Payload sent by a jury member or the president to score one candidate. Scores map criteria id to awarded points. */
+export interface EvaluationCreate {
+  candidate_id: number;
+  jury_name: string;
+  scores: Record<number, number>;
+  feedback: string | null;
+}
+
+/** Evaluation as returned by the backend after submission. */
+export interface EvaluationResponse {
+  id: number;
+  candidate_id: number;
+  jury_name: string;
+  scores: Record<number, number>;
+  total_score: number;
+  feedback: string | null;
+  submitted_at: string;
+}
+
 export interface Transcription {
   id: number;
   candidate_id: number;
