@@ -44,9 +44,16 @@ function createWindow(): void {
 }
 
 app.whenReady().then(() => {
-  // Le renderer capte le micro (getUserMedia) pour la transcription live : seul l'accès média est accordé, sans vidéo.
+  // Le renderer capte le micro (getUserMedia) pour la transcription live.
+  // Seule la permission média audio est accordée ; la vidéo est refusée.
   session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback, details) => {
-    callback(permission === "media" && !(details.mediaTypes ?? []).includes("video"));
+    if (permission !== "media") {
+      callback(false);
+      return;
+    }
+    // mediaTypes n'existe que sur MediaAccessPermissionRequest : on teste la présence avant de lire.
+    const mediaTypes = "mediaTypes" in details ? (details.mediaTypes ?? []) : [];
+    callback(!mediaTypes.includes("video"));
   });
   session.defaultSession.setPermissionCheckHandler((_webContents, permission) => permission === "media");
 
