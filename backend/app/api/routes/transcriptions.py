@@ -21,16 +21,14 @@ from app.services.ai_service import (
     LlmServiceError,
     synthesize_pitch,
 )
-from app.services.audio_transcription_service import (
-    TranscriptionNotConfiguredError,
-    TranscriptionServiceError,
-)
 from app.services.candidate_service import CandidateNotFoundError
 from app.services.session_service import SessionNotFoundError
 
 router = APIRouter(prefix="/api/transcriptions", tags=["transcriptions"])
 
 DbSession = Annotated[AsyncSession, Depends(get_db)]
+
+PRELIMINARY_NOTE = "Note : Analyse préliminaire basée sur les métadonnées du projet (aucun flux audio exploitable)."
 
 
 @router.post("/chunks", response_model=TranscriptionResponse, status_code=status.HTTP_201_CREATED)
@@ -60,7 +58,11 @@ async def ingest_audio(
     candidate_id: Annotated[int, Form()],
     file: Annotated[UploadFile, File()],
 ) -> TranscriptionResponse:
-    """Transcribe an uploaded audio chunk with OpenAI Whisper (French by default), store it, and broadcast it."""
+    """Transcribe an uploaded audio chunk, store it, and broadcast it.
+
+    If every STT provider fails, a placeholder segment is stored and broadcast instead of an error,
+    so the live flow keeps running. Placeholder segments are excluded from AI analysis.
+    """
     settings = get_settings()
     try:
         candidate = await candidate_service.get_candidate(db, candidate_id)
@@ -73,15 +75,10 @@ async def ingest_audio(
     if len(audio) > settings.transcription_max_upload_bytes:
         raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail="Audio file too large")
 
-    try:
-        text = await audio_transcription_service.transcribe_audio(
-            audio, file.filename or "audio", file.content_type
-        )
-    except TranscriptionNotConfiguredError as exc:
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
-    except TranscriptionServiceError as exc:
-        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc)) from exc
-
+    result = await audio_transcription_service.transcribe_audio(
+        audio, file.filename or "audio", file.content_type
+    )
+    text = result.text
     if not text:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="No speech detected")
 
@@ -89,7 +86,12 @@ async def ingest_audio(
     await manager.broadcast(
         candidate.session_id,
         WsEventType.TRANSCRIPTION_CHUNK,
-        {"candidate_id": candidate_id, "text": text, "is_final": True},
+        {
+            "candidate_id": candidate_id,
+            "text": text,
+            "is_final": True,
+            "is_fallback": result.is_fallback,
+        },
     )
     return transcription_service.to_transcription_response(record)
 
@@ -103,9 +105,25 @@ async def get_transcription(candidate_id: int, db: DbSession) -> TranscriptionRe
     return transcription_service.to_transcription_response(record)
 
 
+def _metadata_transcript(candidate, criteria) -> str:
+    """Build the analysis input from candidate metadata and session criteria when no usable audio exists."""
+    lines = [
+        "Aucun flux audio exploitable n'est disponible pour ce passage.",
+        f"Métadonnées du projet: candidat {candidate.name}, projet {candidate.project_name}.",
+    ]
+    if criteria:
+        lines.append("Critères d'évaluation de la session:")
+        lines.extend(f"- {item.name}: {item.description or 'sans description'}" for item in criteria)
+    return "\n".join(lines)
+
+
 @router.post("/{candidate_id}/analyze", response_model=TranscriptionResponse)
 async def analyze_candidate(candidate_id: int, db: DbSession) -> TranscriptionResponse:
-    """Run LLM synthesis on the candidate's transcript and broadcast the insight to the session."""
+    """Run LLM synthesis on the candidate's transcript and broadcast the insight to the session.
+
+    When the transcript is empty or only contains STT placeholders, the analysis is based on the
+    project metadata and the summary is prefixed with a preliminary-analysis note (no 422).
+    """
     try:
         candidate = await candidate_service.get_candidate(db, candidate_id)
         criteria = await session_service.list_criteria(db, candidate.session_id)
@@ -115,8 +133,9 @@ async def analyze_candidate(candidate_id: int, db: DbSession) -> TranscriptionRe
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Session not found") from exc
 
     record = await transcription_service.get_latest(db, candidate_id)
-    if record is None or not record.raw_transcript.strip():
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="No transcript to analyze")
+    real_transcript = (
+        audio_transcription_service.strip_fallback_markers(record.raw_transcript) if record is not None else ""
+    )
 
     descriptors = [
         CriterionDescriptor(
@@ -127,9 +146,17 @@ async def analyze_candidate(candidate_id: int, db: DbSession) -> TranscriptionRe
         )
         for item in criteria
     ]
+
+    if real_transcript:
+        transcript_for_llm = real_transcript
+        note = None
+    else:
+        transcript_for_llm = _metadata_transcript(candidate, criteria)
+        note = PRELIMINARY_NOTE
+
     try:
         insight = await synthesize_pitch(
-            transcript=record.raw_transcript,
+            transcript=transcript_for_llm,
             candidate_name=candidate.name,
             project_name=candidate.project_name,
             criteria=descriptors,
@@ -138,6 +165,9 @@ async def analyze_candidate(candidate_id: int, db: DbSession) -> TranscriptionRe
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
     except LlmServiceError as exc:
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc)) from exc
+
+    if note is not None:
+        insight = insight.model_copy(update={"executive_summary": f"{note} {insight.executive_summary}".strip()})
 
     updated = await transcription_service.save_analysis(db, candidate_id, insight)
     await manager.broadcast(

@@ -14,8 +14,9 @@ BACKEND_ENV_FILE = Path(__file__).resolve().parent.parent.parent / ".env"
 class Settings(BaseSettings):
     """Runtime configuration for the JuryMind backend.
 
-    All AI calls (LLM insights and speech-to-text) go through RodiumAI.
+    AI calls (LLM insights and speech-to-text) go through RodiumAI by default.
     A single key is enough: set RODIUM_API_KEY (or RODIUMAI_API_KEY, or LLM_API_KEY).
+    OPENAI_API_KEY, when set and different from the RodiumAI key, enables a direct OpenAI Whisper fallback.
     """
 
     model_config = SettingsConfigDict(
@@ -38,11 +39,15 @@ class Settings(BaseSettings):
     llm_api_key: str | None = None
     llm_base_url: str = RODIUM_BASE_URL
     llm_model: str = "openai/gpt-4o"
+    # Used automatically when llm_model fails (for example a 404 on RodiumAI).
+    llm_fallback_model: str = "gpt-6-luna"
     llm_timeout_seconds: float = 30.0
-    # Legacy: only used as a last-resort key if no RodiumAI key is set.
+    # Direct OpenAI key: used for Whisper fallback when set and different from the RodiumAI key.
     openai_api_key: str | None = None
     transcription_base_url: str = RODIUM_BASE_URL
     transcription_model: str = "whisper-1"
+    # Tried on RodiumAI after transcription_model fails.
+    transcription_fallback_model: str = "google/gemini-3.5-transcribe"
     transcription_language: str = "fr"
     transcription_timeout_seconds: float = 60.0
     transcription_max_upload_bytes: int = 25 * 1024 * 1024
