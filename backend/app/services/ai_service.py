@@ -14,12 +14,25 @@ logger = logging.getLogger(__name__)
 MAX_PROMPT_TRANSCRIPT_CHARS = 60_000
 
 SYSTEM_PROMPT = (
-    "You assist a jury panel in a live pitch competition. Using only the transcript and the "
-    "evaluation criteria provided, respond with a JSON object containing: "
-    "executive_summary (string, at most 5 sentences), key_strengths (array of short strings), "
-    "key_weaknesses (array of short strings), and suggested_questions (array of concise, "
-    "open questions the jury could ask, each tied to a criterion). "
-    "Do not invent facts that are not in the transcript."
+    "Tu es un assistant d'évaluation de pitch pour un jury francophone lors d'une compétition de présentations. "
+    "Tu dois impérativement générer TOUTE l'analyse en français, naturel, précis et professionnel : "
+    "le résumé, les points forts, les points faibles et les questions recommandées. "
+    "Cette règle s'applique même si la transcription, le nom du projet ou les critères contiennent "
+    "des termes techniques ou des passages en anglais : traduis et reformule tout en français. "
+    "Ne conserve une expression anglaise que si c'est un nom propre (personne, entreprise, produit) "
+    "ou un terme technique sans équivalent français courant. "
+    "Réponds uniquement avec un objet JSON contenant exactement ces clés : "
+    "executive_summary (chaîne, au maximum 5 phrases en français), "
+    "key_strengths (tableau de courtes chaînes en français), "
+    "key_weaknesses (tableau de courtes chaînes en français), et "
+    "suggested_questions (tableau de questions ouvertes, concises, en français, chacune rattachée à un critère). "
+    "Ne renomme jamais ces clés et ne les traduis jamais. "
+    "N'invente aucun fait qui ne figure pas dans la transcription."
+)
+
+USER_INSTRUCTION = (
+    "Rédige l'analyse entièrement en français (résumé, points forts, points faibles, questions). "
+    "Les clés JSON restent en anglais comme indiqué ; seules les valeurs sont en français."
 )
 
 
@@ -52,9 +65,9 @@ class CriterionDescriptor(BaseModel):
 def _format_criteria(criteria: Sequence[CriterionDescriptor]) -> str:
     """Render criteria as a readable bullet list for the prompt."""
     if not criteria:
-        return "- No criteria defined for this session."
+        return "- Aucun critère défini pour cette session."
     lines = [
-        f"- {item.name} (max {item.max_points} points, weight {item.weight}): {item.description or 'no description'}"
+        f"- {item.name} (max {item.max_points} points, pondération {item.weight}) : {item.description or 'sans description'}"
         for item in criteria
     ]
     return "\n".join(lines)
@@ -69,9 +82,10 @@ def build_messages(
     """Build the chat messages sent to the LLM."""
     trimmed = transcript[-MAX_PROMPT_TRANSCRIPT_CHARS:]
     user_content = (
-        f"Candidate: {candidate_name}\nProject: {project_name}\n\n"
-        f"Evaluation criteria:\n{_format_criteria(criteria)}\n\n"
-        f"Transcript:\n{trimmed}"
+        f"Candidat : {candidate_name}\nProjet : {project_name}\n\n"
+        f"Critères d'évaluation :\n{_format_criteria(criteria)}\n\n"
+        f"Transcription :\n{trimmed}\n\n"
+        f"{USER_INSTRUCTION}"
     )
     return [
         {"role": "system", "content": SYSTEM_PROMPT},
@@ -127,7 +141,7 @@ async def synthesize_pitch(
     project_name: str,
     criteria: Sequence[CriterionDescriptor],
 ) -> PitchInsight:
-    """Ask the configured chat model for a structured pitch analysis, falling back to llm_fallback_model on failure."""
+    """Ask the configured chat model for a structured French pitch analysis, falling back to llm_fallback_model on failure."""
     settings = get_settings()
     api_key = settings.resolved_api_key
     if not api_key:
