@@ -106,7 +106,7 @@ class _JoinScreenState extends ConsumerState<JoinScreen> {
                         ),
                         const SizedBox(height: 16),
                         FilledButton.icon(
-                          onPressed: _loading ? null : () => void _scanQrCode(),
+                          onPressed: _loading ? null : _scanQrCode,
                           icon: const Icon(Icons.qr_code_scanner),
                           label: const Text('Scanner le QR code'),
                         ),
