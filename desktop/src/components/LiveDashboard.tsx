@@ -29,16 +29,158 @@ interface TimerState {
   receivedAt: number;
 }
 
+interface StoredAnalysis {
+  candidate_id: number;
+  executive_summary: string;
+  key_strengths: string[];
+  key_weaknesses: string[];
+  suggested_questions: string[];
+  saved_at: string;
+}
+
+interface StoredTranscript {
+  candidate_id: number;
+  text: string;
+  saved_at: string;
+}
+
 const CANDIDATE_STATUS_LABELS: Record<string, string> = {
   pending: "En attente",
   pitching: "En cours",
   evaluated: "Terminé",
 };
 
+const analysisKey = (candidateId: number): string => `jurymind:analysis:${candidateId}`;
+const transcriptKey = (candidateId: number): string => `jurymind:transcript:${candidateId}`;
+
+function readStorage<T>(key: string): T | null {
+  try {
+    const raw = window.localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStorage(key: string, value: unknown): boolean {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function analysisContent(insight: AiInsightPayload): string {
+  return JSON.stringify([
+    insight.executive_summary,
+    insight.key_strengths,
+    insight.key_weaknesses,
+    insight.suggested_questions,
+  ]);
+}
+
+/** Writes the analysis only when its content changed. Returns the saved_at timestamp, or null on failure. */
+function persistAnalysis(insight: AiInsightPayload): string | null {
+  const existing = readStorage<StoredAnalysis>(analysisKey(insight.candidate_id));
+  if (existing && analysisContent(existing) === analysisContent(insight)) return existing.saved_at;
+  const record: StoredAnalysis = {
+    candidate_id: insight.candidate_id,
+    executive_summary: insight.executive_summary,
+    key_strengths: insight.key_strengths,
+    key_weaknesses: insight.key_weaknesses,
+    suggested_questions: insight.suggested_questions,
+    saved_at: new Date().toISOString(),
+  };
+  return writeStorage(analysisKey(insight.candidate_id), record) ? record.saved_at : null;
+}
+
+/** Writes the transcript only when its text changed. */
+function persistTranscript(candidateId: number, text: string): void {
+  if (!text) return;
+  const existing = readStorage<StoredTranscript>(transcriptKey(candidateId));
+  if (existing && existing.text === text) return;
+  writeStorage(transcriptKey(candidateId), {
+    candidate_id: candidateId,
+    text,
+    saved_at: new Date().toISOString(),
+  } satisfies StoredTranscript);
+}
+
+function formatTime(iso: string): string {
+  return new Date(iso).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+}
+
+function formatDateTime(iso: string): string {
+  return new Date(iso).toLocaleString("fr-FR");
+}
+
+function fileTimestamp(iso: string): string {
+  return iso.replace(/[-:]/g, "").replace(/\..*$/, "").replace("T", "_");
+}
+
+function downloadFile(filename: string, content: string, mimeType: string): void {
+  const blob = new Blob([content], { type: `${mimeType};charset=utf-8` });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+interface ExportContext {
+  candidate: Candidate;
+  sessionId: number;
+  exportedAt: string;
+  savedAt: string | null;
+  transcript: string;
+  insight: AiInsightPayload | null;
+}
+
+function buildMarkdown(ctx: ExportContext): string {
+  const { candidate, sessionId, exportedAt, savedAt, transcript, insight } = ctx;
+  const list = (items: string[]): string =>
+    items.length === 0 ? "_Aucun pour l'instant_" : items.map((item) => `- ${item}`).join("\n");
+  return [
+    `# Analyse de présentation : ${candidate.name}`,
+    "",
+    `- Projet : ${candidate.project_name}`,
+    `- Session : ${sessionId}`,
+    `- Candidat : ${candidate.name} (ordre de passage ${candidate.pitch_order})`,
+    `- Exporté le : ${formatDateTime(exportedAt)}`,
+    `- Analyse sauvegardée le : ${savedAt ? formatDateTime(savedAt) : "non disponible"}`,
+    "",
+    "## Résumé",
+    "",
+    insight?.executive_summary || "_Aucune analyse générée_",
+    "",
+    "## Points forts",
+    "",
+    list(insight?.key_strengths ?? []),
+    "",
+    "## Points faibles",
+    "",
+    list(insight?.key_weaknesses ?? []),
+    "",
+    "## Questions suggérées pour le jury",
+    "",
+    list(insight?.suggested_questions ?? []),
+    "",
+    "## Transcription complète",
+    "",
+    transcript || "_Aucune transcription disponible_",
+    "",
+  ].join("\n");
+}
+
 export default function LiveDashboard({ session, candidates, onCandidatesChanged }: LiveDashboardProps) {
   const [activeId, setActiveId] = useState<number | null>(null);
   const [transcripts, setTranscripts] = useState<Record<number, string>>({});
   const [insights, setInsights] = useState<Record<number, AiInsightPayload>>({});
+  const [savedAt, setSavedAt] = useState<Record<number, string>>({});
   const [results, setResults] = useState<CandidateResult[]>([]);
   const [timer, setTimer] = useState<TimerState | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
@@ -65,15 +207,69 @@ export default function LiveDashboard({ session, candidates, onCandidatesChanged
     }
   }, [candidates, activeId]);
 
+  // Hydrate the selected candidate from localStorage (transcript and analysis) when it becomes active.
+  useEffect(() => {
+    if (activeId === null) return;
+    const storedTranscript = readStorage<StoredTranscript>(transcriptKey(activeId));
+    if (storedTranscript?.text) {
+      setTranscripts((previous) =>
+        previous[activeId] ? previous : { ...previous, [activeId]: storedTranscript.text },
+      );
+    }
+    const storedAnalysis = readStorage<StoredAnalysis>(analysisKey(activeId));
+    if (storedAnalysis) {
+      setInsights((previous) =>
+        previous[activeId]
+          ? previous
+          : {
+              ...previous,
+              [activeId]: {
+                candidate_id: activeId,
+                executive_summary: storedAnalysis.executive_summary,
+                key_strengths: storedAnalysis.key_strengths,
+                key_weaknesses: storedAnalysis.key_weaknesses,
+                suggested_questions: storedAnalysis.suggested_questions,
+              },
+            },
+      );
+      setSavedAt((previous) =>
+        previous[activeId] ? previous : { ...previous, [activeId]: storedAnalysis.saved_at },
+      );
+    }
+  }, [activeId]);
+
+  // Autosave every transcript change.
+  useEffect(() => {
+    for (const [idString, text] of Object.entries(transcripts)) {
+      persistTranscript(Number(idString), text);
+    }
+  }, [transcripts]);
+
+  // Autosave every analysis change and record the local save time for the indicator.
+  useEffect(() => {
+    const stamps: Record<number, string> = {};
+    for (const insight of Object.values(insights)) {
+      const stamp = persistAnalysis(insight);
+      if (stamp) stamps[insight.candidate_id] = stamp;
+    }
+    if (Object.keys(stamps).length > 0) {
+      setSavedAt((previous) => ({ ...previous, ...stamps }));
+    }
+  }, [insights]);
+
   const handleMessage = useCallback(
     (message: WsMessage): void => {
       switch (message.type) {
         case "TRANSCRIPTION_CHUNK": {
           const payload = message.payload as unknown as TranscriptionChunkPayload;
-          setTranscripts((previous) => ({
-            ...previous,
-            [payload.candidate_id]: `${previous[payload.candidate_id] ?? ""} ${payload.text}`.trim(),
-          }));
+          setTranscripts((previous) => {
+            // Fall back to the stored transcript so a chunk for a non-selected candidate never erases history.
+            const base =
+              previous[payload.candidate_id] ??
+              readStorage<StoredTranscript>(transcriptKey(payload.candidate_id))?.text ??
+              "";
+            return { ...previous, [payload.candidate_id]: `${base} ${payload.text}`.trim() };
+          });
           break;
         }
         case "AI_INSIGHT": {
@@ -109,6 +305,7 @@ export default function LiveDashboard({ session, candidates, onCandidatesChanged
   const activeCandidate = candidates.find((item) => item.id === activeId) ?? null;
   const activeInsight = activeId !== null ? (insights[activeId] ?? null) : null;
   const activeTranscript = activeId !== null ? (transcripts[activeId] ?? "") : "";
+  const activeSavedAt = activeId !== null ? (savedAt[activeId] ?? null) : null;
 
   const setStatus = async (candidate: Candidate, status: Candidate["status"]): Promise<void> => {
     setActionError(null);
@@ -143,6 +340,44 @@ export default function LiveDashboard({ session, candidates, onCandidatesChanged
       setAnalyzing(false);
     }
   };
+
+  const exportLocal = (): void => {
+    if (!activeCandidate) return;
+    const exportedAt = new Date().toISOString();
+    const context: ExportContext = {
+      candidate: activeCandidate,
+      sessionId: session.id,
+      exportedAt,
+      savedAt: activeSavedAt,
+      transcript: activeTranscript,
+      insight: activeInsight,
+    };
+    const base = `transcription_analyse_candidat_${activeCandidate.id}_${fileTimestamp(exportedAt)}`;
+    const json = {
+      candidate: {
+        id: activeCandidate.id,
+        name: activeCandidate.name,
+        project_name: activeCandidate.project_name,
+        pitch_order: activeCandidate.pitch_order,
+      },
+      session_id: session.id,
+      exported_at: exportedAt,
+      analysis_saved_at: activeSavedAt,
+      transcript: activeTranscript,
+      analysis: activeInsight
+        ? {
+            executive_summary: activeInsight.executive_summary,
+            key_strengths: activeInsight.key_strengths,
+            key_weaknesses: activeInsight.key_weaknesses,
+            suggested_questions: activeInsight.suggested_questions,
+          }
+        : null,
+    };
+    downloadFile(`${base}.json`, JSON.stringify(json, null, 2), "application/json");
+    downloadFile(`${base}.md`, buildMarkdown(context), "text/markdown");
+  };
+
+  const canExport = activeCandidate !== null && (activeTranscript !== "" || activeInsight !== null);
 
   const socketLabel = socketStatus === "open" ? "En direct" : socketStatus === "connecting" ? "Connexion..." : "Hors ligne";
   const socketColor = socketStatus === "open" ? "bg-success" : socketStatus === "connecting" ? "bg-amber" : "bg-coral";
@@ -209,6 +444,19 @@ export default function LiveDashboard({ session, candidates, onCandidatesChanged
               analyzing={analyzing}
               error={analysisError}
             />
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4">
+              <p className="text-xs text-emerald-400">
+                {activeSavedAt ? `Sauvegardé en local à ${formatTime(activeSavedAt)}` : "Pas encore sauvegardé en local"}
+              </p>
+              <button
+                type="button"
+                onClick={exportLocal}
+                disabled={!canExport}
+                className="rounded-lg border border-accent px-3 py-1.5 text-xs font-semibold text-accent hover:bg-accent/10 disabled:opacity-40"
+              >
+                Télécharger / Exporter en local
+              </button>
+            </div>
           </Card>
 
           <Card title="File de présentation">
