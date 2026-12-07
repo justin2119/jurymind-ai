@@ -56,6 +56,16 @@ class Settings(BaseSettings):
     # Estimated RODI credits per second of audio. Used only for usage logging and estimates, not billing.
     rodium_credits_per_audio_second: float = 0.0
 
+    # FedaPay payments (XOF / FCFA). Keys come from the FedaPay dashboard.
+    fedapay_secret_key: str = ""
+    fedapay_public_key: str = ""
+    # "sandbox" or "live". Selects the FedaPay API base URL.
+    fedapay_environment: str = "sandbox"
+    # Shared secret used to verify webhook signatures (X-FEDAPAY-SIGNATURE header).
+    fedapay_webhook_secret: str = ""
+    # Where FedaPay sends the customer after checkout. Frontend route that polls /api/payments/status.
+    fedapay_callback_url: str = ""
+
     @property
     def resolved_api_key(self) -> str | None:
         """Return the single API key to use for RodiumAI (RODIUM_API_KEY > RODIUMAI_API_KEY > LLM_API_KEY > OPENAI_API_KEY)."""
