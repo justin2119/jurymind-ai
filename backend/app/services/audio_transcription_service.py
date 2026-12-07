@@ -35,10 +35,15 @@ class TranscriptionServiceError(RuntimeError):
 
 @dataclass(frozen=True)
 class TranscriptionResult:
-    """Outcome of a transcription attempt. is_fallback is True when no provider produced text."""
+    """Outcome of a transcription attempt.
+
+    is_fallback is True when no provider produced text.
+    provider is the label of the provider that succeeded, empty on fallback.
+    """
 
     text: str
     is_fallback: bool = False
+    provider: str = ""
 
 
 def strip_fallback_markers(text: str) -> str:
@@ -66,9 +71,14 @@ def _unique(items: list[str]) -> list[str]:
     return seen
 
 
-def _providers(settings) -> list[tuple[str, str, str, str]]:
-    """Return (label, base_url, api_key, model) tuples in the order they should be tried."""
-    rodium_key = settings.resolved_api_key
+def _providers(settings, api_key: str | None = None) -> list[tuple[str, str, str, str]]:
+    """Return (label, base_url, api_key, model) tuples in the order they should be tried.
+
+    When api_key is provided (BYOK), it replaces the system RodiumAI key for these RodiumAI calls.
+    The OpenAI fallback still uses the system OpenAI key only.
+    """
+    byok_key = (api_key or "").strip()
+    rodium_key = byok_key or settings.resolved_api_key
     providers: list[tuple[str, str, str, str]] = []
     if rodium_key:
         base = settings.transcription_base_url.rstrip("/")
@@ -89,7 +99,10 @@ async def _attempt(
     filename: str,
     content_type: str | None,
 ) -> str:
-    """Send audio to one OpenAI-compatible transcription endpoint and return the text."""
+    """Send audio to one OpenAI-compatible transcription endpoint and return the text.
+
+    The api_key is used only in the Authorization header and is never logged.
+    """
     settings = get_settings()
     url = f"{base_url}/audio/transcriptions"
     data = {
@@ -141,15 +154,21 @@ async def _attempt(
     return text.strip()
 
 
-async def transcribe_audio(audio: bytes, filename: str, content_type: str | None) -> TranscriptionResult:
+async def transcribe_audio(
+    audio: bytes,
+    filename: str,
+    content_type: str | None,
+    api_key: str | None = None,
+) -> TranscriptionResult:
     """Transcribe audio, trying each provider in turn; never raises on upstream failure.
 
     Order: RodiumAI transcription_model, RodiumAI transcription_fallback_model, then OpenAI Whisper
-    when OPENAI_API_KEY is set and differs from the RodiumAI key. If every provider fails, returns a
-    placeholder segment with is_fallback=True so the live flow keeps working.
+    when OPENAI_API_KEY is set and differs from the RodiumAI key. If api_key (BYOK) is given it is used
+    for the RodiumAI calls in place of the system key. If every provider fails, returns a placeholder
+    segment with is_fallback=True so the live flow keeps working.
     """
     settings = get_settings()
-    providers = _providers(settings)
+    providers = _providers(settings, api_key)
     if not providers:
         logger.warning(
             "Upstream STT failed: no transcription API key configured. Falling back to live placeholder segment"
@@ -157,10 +176,10 @@ async def transcribe_audio(audio: bytes, filename: str, content_type: str | None
         return TranscriptionResult(text=_placeholder("aucune clé API STT configurée"), is_fallback=True)
 
     last_error = "aucun provider disponible"
-    for label, base_url, api_key, model in providers:
+    for label, base_url, provider_key, model in providers:
         try:
-            text = await _attempt(label, base_url, api_key, model, audio, filename, content_type)
-            return TranscriptionResult(text=text)
+            text = await _attempt(label, base_url, provider_key, model, audio, filename, content_type)
+            return TranscriptionResult(text=text, provider=label)
         except TranscriptionServiceError as exc:
             last_error = str(exc)
             logger.warning("STT provider failed: %s. Trying next provider", _short_error(last_error))
