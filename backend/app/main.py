@@ -7,7 +7,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app import models  # noqa: F401  registers all ORM tables on Base.metadata
-from app.api.routes import candidates, evaluations, exports, join, sessions, transcriptions
+from app.api.routes import candidates, evaluations, exports, join, payments, sessions, transcriptions
 from app.api.routes.ws_routes import router as ws_router
 from app.core.config import get_settings
 from app.db.session import Base, engine
@@ -40,6 +40,7 @@ def create_app() -> FastAPI:
     app.include_router(candidates.router)
     app.include_router(evaluations.router)
     app.include_router(transcriptions.router)
+    app.include_router(payments.router)
     app.include_router(ws_router)
 
     @app.get("/health", tags=["health"])
