@@ -1,13 +1,16 @@
 """Routes for live transcript ingestion and LLM pitch analysis."""
 
+import logging
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, UploadFile, status
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.ws import WsEventType, manager
 from app.core.config import get_settings
 from app.db.session import get_db
+from app.models.audio_usage import AudioUsage
 from app.schemas.transcription import TranscriptChunkCreate, TranscriptionResponse
 from app.services import (
     audio_transcription_service,
@@ -23,6 +26,8 @@ from app.services.ai_service import (
 )
 from app.services.candidate_service import CandidateNotFoundError
 from app.services.session_service import SessionNotFoundError
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/transcriptions", tags=["transcriptions"])
 
@@ -52,16 +57,35 @@ async def ingest_chunk(payload: TranscriptChunkCreate, db: DbSession) -> Transcr
     return transcription_service.to_transcription_response(record)
 
 
+async def _candidate_audio_seconds_used(db: AsyncSession, candidate_id: int) -> float:
+    """Return total audio seconds already transcribed for a candidate."""
+    total = await db.scalar(
+        select(func.coalesce(func.sum(AudioUsage.audio_seconds), 0.0)).where(
+            AudioUsage.candidate_id == candidate_id
+        )
+    )
+    return float(total or 0.0)
+
+
 @router.post("/audio", response_model=TranscriptionResponse, status_code=status.HTTP_201_CREATED)
 async def ingest_audio(
     db: DbSession,
     candidate_id: Annotated[int, Form()],
     file: Annotated[UploadFile, File()],
+    duration_seconds: Annotated[float, Form(ge=0)] = 0.0,
+    x_rodium_api_key: Annotated[str | None, Header(alias="X-Rodium-Api-Key")] = None,
 ) -> TranscriptionResponse:
     """Transcribe an uploaded audio chunk, store it, and broadcast it.
 
+    duration_seconds is the client-reported length of this chunk. The per-candidate total,
+    including this chunk, must stay within max_audio_seconds_per_candidate or the request is
+    rejected with HTTP 413 before any STT call is made.
+
+    X-Rodium-Api-Key optionally supplies a RodiumAI key for this request only. It is used in memory
+    for the STT call and is never logged or stored.
+
     If every STT provider fails, a placeholder segment is stored and broadcast instead of an error,
-    so the live flow keeps running. Placeholder segments are excluded from AI analysis.
+    so the live flow keeps running. Placeholder segments are excluded from AI analysis and from usage.
     """
     settings = get_settings()
     try:
@@ -69,18 +93,52 @@ async def ingest_audio(
     except CandidateNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Candidate not found") from exc
 
+    limit = float(settings.max_audio_seconds_per_candidate)
+    used = await _candidate_audio_seconds_used(db, candidate_id)
+    if used + duration_seconds > limit:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail=(
+                f"Audio limit reached for this candidate: {used:.1f}s used of {limit:.0f}s, "
+                f"this chunk adds {duration_seconds:.1f}s"
+            ),
+        )
+
     audio = await file.read(settings.transcription_max_upload_bytes + 1)
     if not audio:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Empty audio file")
     if len(audio) > settings.transcription_max_upload_bytes:
         raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail="Audio file too large")
 
+    byok_key = (x_rodium_api_key or "").strip() or None
     result = await audio_transcription_service.transcribe_audio(
-        audio, file.filename or "audio", file.content_type
+        audio, file.filename or "audio", file.content_type, api_key=byok_key
     )
     text = result.text
     if not text:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="No speech detected")
+
+    if not result.is_fallback:
+        estimated_credits = duration_seconds * settings.rodium_credits_per_audio_second
+        db.add(
+            AudioUsage(
+                candidate_id=candidate_id,
+                session_id=candidate.session_id,
+                audio_seconds=duration_seconds,
+                estimated_rodi_credits=estimated_credits,
+                provider=result.provider,
+            )
+        )
+        logger.info(
+            "Audio usage: candidate_id=%s session_id=%s audio_seconds=%.2f estimated_rodi_credits=%.4f "
+            "provider=%s byok=%s",
+            candidate_id,
+            candidate.session_id,
+            duration_seconds,
+            estimated_credits,
+            result.provider,
+            byok_key is not None,
+        )
 
     record = await transcription_service.append_chunk(db, candidate_id, text)
     await manager.broadcast(
