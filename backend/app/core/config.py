@@ -51,6 +51,10 @@ class Settings(BaseSettings):
     transcription_language: str = "fr"
     transcription_timeout_seconds: float = 60.0
     transcription_max_upload_bytes: int = 25 * 1024 * 1024
+    # Hard cap on total transcribed audio per candidate (8 minutes by default).
+    max_audio_seconds_per_candidate: int = 480
+    # Estimated RODI credits per second of audio. Used only for usage logging and estimates, not billing.
+    rodium_credits_per_audio_second: float = 0.0
 
     @property
     def resolved_api_key(self) -> str | None:
