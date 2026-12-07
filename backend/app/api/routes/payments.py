@@ -4,7 +4,7 @@ import json
 from typing import Any
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -21,7 +21,7 @@ class CheckoutRequest(BaseModel):
     """Request body for starting a payment."""
 
     pack_code: str = Field(description="event_pass or volume_20")
-    customer_email: EmailStr
+    customer_email: str
     customer_name: str = Field(default="", max_length=255)
     event_id: int | None = None
     organization_id: int | None = None
