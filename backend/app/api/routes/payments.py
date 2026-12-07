@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
-from app.db.session import get_session
+from app.db.session import get_db
 from app.models.payment_transaction import PaymentTransaction
 from app.services import fedapay_service
 from app.services.fedapay_service import FedaPayError
@@ -68,7 +68,7 @@ def _to_status(row: PaymentTransaction) -> PaymentStatusResponse:
 
 
 @router.post("/checkout", response_model=CheckoutResponse, status_code=status.HTTP_201_CREATED)
-async def create_checkout(body: CheckoutRequest, session: AsyncSession = Depends(get_session)) -> CheckoutResponse:
+async def create_checkout(body: CheckoutRequest, session: AsyncSession = Depends(get_db)) -> CheckoutResponse:
     """Create a pending transaction in FedaPay and return the hosted checkout URL."""
     pack = fedapay_service.get_pack(body.pack_code)
     if pack is None:
@@ -122,7 +122,7 @@ async def create_checkout(body: CheckoutRequest, session: AsyncSession = Depends
 async def fedapay_webhook(
     request: Request,
     x_fedapay_signature: str | None = Header(default=None, alias="X-FEDAPAY-SIGNATURE"),
-    session: AsyncSession = Depends(get_session),
+    session: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
     """Verify a FedaPay webhook, update the matching transaction, and grant credits once approved."""
     raw_body = await request.body()
@@ -169,7 +169,7 @@ async def fedapay_webhook(
 
 
 @router.get("/status/{reference}", response_model=PaymentStatusResponse)
-async def payment_status(reference: str, session: AsyncSession = Depends(get_session)) -> PaymentStatusResponse:
+async def payment_status(reference: str, session: AsyncSession = Depends(get_db)) -> PaymentStatusResponse:
     """Return the stored status of a payment by its merchant reference."""
     result = await session.execute(select(PaymentTransaction).where(PaymentTransaction.reference == reference))
     row = result.scalar_one_or_none()
