@@ -13,6 +13,11 @@ logger = logging.getLogger(__name__)
 OPENAI_BASE_URL = "https://api.openai.com/v1"
 FALLBACK_PREFIX = "[Audio reçu - STT indisponible"
 FALLBACK_PATTERN = re.compile(r"\[Audio reçu - STT indisponible[^\]]*\]")
+FRENCH_CONTEXT_PROMPT = (
+    "Transcription en français d'une session de jury de recrutement : "
+    "entretien de candidat, questions, réponses, évaluation de compétences, "
+    "parcours professionnel, expériences, motivation, points forts et points faibles."
+)
 
 
 class TranscriptionNotConfiguredError(RuntimeError):
@@ -89,8 +94,9 @@ async def _attempt(
     url = f"{base_url}/audio/transcriptions"
     data = {
         "model": model,
-        "language": settings.transcription_language,
+        "language": "fr",
         "response_format": "json",
+        "prompt": FRENCH_CONTEXT_PROMPT,
     }
     files = {"file": (filename or "audio", audio, content_type or "application/octet-stream")}
     headers = {"Authorization": f"Bearer {api_key}"}
